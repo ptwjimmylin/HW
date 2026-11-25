@@ -65,7 +65,6 @@
       background-color: #f0f9ff;
       box-shadow: 0 2px 4px -1px rgba(2, 132, 199, 0.12);
     }
-    /* 可自由拖曳調整大小的超大 AI 視窗 */
     .resizable-ai-dialog {
       resize: both;
       overflow: auto;
@@ -74,7 +73,6 @@
       max-width: 98vw;
       max-height: 96vh;
     }
-    /* AI 表格樣式 */
     .ai-markdown-body table {
       width: 100%;
       border-collapse: collapse;
@@ -128,7 +126,7 @@
           </div>
           <div>
             <h1 class="text-base sm:text-lg font-extrabold text-slate-900 tracking-tight leading-tight">PTW Service Review</h1>
-            <p class="text-[10px] sm:text-[11px] text-slate-500 font-medium">週會機況審查與智能追蹤系統 (Mobile & Desktop)</p>
+            <p class="text-[10px] sm:text-[11px] text-slate-500 font-medium">週會機況審查與智能追蹤系統（點擊任一案子可開啟完整審查視窗）</p>
           </div>
         </div>
         
@@ -267,9 +265,13 @@
     </div>
     <!-- 固定頂部區塊結束 -->
 
-    <!-- 手機版專屬卡片式視圖 (Mobile View) -->
+    <!-- 手機版專屬卡片式視圖 (Mobile View：點擊卡片開啟完整審查視窗) -->
     <div class="block md:hidden space-y-3">
-      <div v-for="item in filteredIssues" :key="item.ID" class="bg-white rounded-2xl p-4 shadow-sm border border-sky-200 space-y-3">
+      <div 
+        v-for="item in filteredIssues" 
+        :key="item.ID" 
+        @click="openReviewModal(item)"
+        class="bg-white rounded-2xl p-4 shadow-sm border border-sky-200 space-y-3 active:bg-sky-50 cursor-pointer transition">
         <div class="flex justify-between items-start border-b border-sky-100 pb-2.5">
           <div class="flex items-center gap-2">
             <span v-if="item['Remain Issue'] && String(item['Remain Issue']).trim() !== ''" class="relative flex h-3.5 w-3.5">
@@ -285,7 +287,7 @@
             </div>
           </div>
 
-          <div class="flex items-center gap-1">
+          <div class="flex items-center gap-1" @click.stop>
             <span class="text-[11px] text-slate-500 font-mono font-bold mr-1">{{ formatDate(item.Timestamp) }}</span>
             <button @click="openModal(item)" class="p-1.5 text-slate-500 hover:text-sky-600 bg-slate-50 rounded-lg border border-sky-100">
               <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z"></path></svg>
@@ -356,7 +358,7 @@
       </div>
     </div>
 
-    <!-- 電腦/平板滿版表格視圖 (Desktop View) -->
+    <!-- 電腦/平板滿版表格視圖 (Desktop View：點擊任一列開啟完整審查視窗) -->
     <div class="hidden md:block bg-white rounded-xl shadow-md border border-sky-200">
       <div class="w-full">
         <table class="w-full text-left text-slate-800 border-collapse text-table-body" style="table-layout: fixed;">
@@ -378,7 +380,12 @@
             </tr>
           </thead>
           <tbody class="divide-y divide-sky-100">
-            <tr v-for="item in filteredIssues" :key="item.ID" class="hover:bg-sky-50/50 transition-colors duration-150 align-top">
+            <tr 
+              v-for="item in filteredIssues" 
+              :key="item.ID" 
+              @click="openReviewModal(item)"
+              title="點擊開啟完整案件審查視窗"
+              class="hover:bg-sky-100/60 transition-colors duration-150 align-top cursor-pointer">
               
               <td class="py-2.5 px-2 text-center whitespace-nowrap overflow-hidden">
                 <div class="flex justify-center items-center">
@@ -451,7 +458,7 @@
                 <div class="font-mono text-slate-500 truncate" :title="item['Replace Parts PN']">PN: {{ item['Replace Parts PN'] || '-' }}</div>
               </td>
 
-              <td class="py-2 px-1 text-center whitespace-nowrap">
+              <td class="py-2 px-1 text-center whitespace-nowrap" @click.stop>
                 <div class="flex justify-center items-center gap-1">
                   <button @click="openModal(item)" class="p-1 text-slate-500 hover:text-sky-600 hover:bg-sky-100 rounded transition" title="編輯 (Edit)">
                     <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z"></path></svg>
@@ -473,6 +480,165 @@
             </tr>
           </tbody>
         </table>
+      </div>
+    </div>
+
+    <!-- 週會案件完整審查視窗 (Case Review Modal：點擊任一列開啟，完整顯示所有內容並支援上下筆切換與獨立視窗彈出) -->
+    <div v-if="showReviewModal && reviewItem" @click.self="showReviewModal = false" class="fixed inset-0 bg-slate-900/65 backdrop-blur-sm flex items-end sm:items-center justify-center p-0 sm:p-4 z-50">
+      <div class="resizable-ai-dialog bg-white rounded-t-3xl sm:rounded-3xl w-full sm:w-[92vw] max-w-6xl max-h-[94vh] flex flex-col shadow-2xl border border-sky-200 overflow-hidden">
+        
+        <!-- 審查視窗頂部標題列 -->
+        <div class="bg-gradient-to-r from-slate-900 via-sky-950 to-slate-900 text-white px-5 py-4 flex flex-wrap justify-between items-center gap-3 flex-shrink-0">
+          <div class="flex items-center gap-3">
+            <!-- 狀態燈號徽章 -->
+            <span v-if="reviewItem['Remain Issue'] && String(reviewItem['Remain Issue']).trim() !== ''" class="px-2.5 py-1 bg-rose-600 text-white font-black text-xs rounded-full shadow flex items-center gap-1.5">
+              <span class="w-2 h-2 rounded-full bg-white animate-ping"></span> 警示 (Remain Issue)
+            </span>
+            <span v-else-if="reviewItem['Plan to Do'] && String(reviewItem['Plan to Do']).trim() !== ''" class="px-2.5 py-1 bg-amber-500 text-slate-950 font-black text-xs rounded-full shadow">
+              ● 關注 (Plan to Do)
+            </span>
+            <span v-else class="px-2.5 py-1 bg-emerald-500 text-slate-950 font-black text-xs rounded-full shadow">
+              ✓ 已結案 (Closed)
+            </span>
+
+            <div>
+              <div class="flex items-center gap-2 flex-wrap">
+                <span class="text-lg sm:text-xl font-black tracking-tight text-sky-300 font-mono">{{ reviewItem['Tool ID'] || '未填寫 Tool ID' }}</span>
+                <span class="text-slate-400">|</span>
+                <span class="text-base sm:text-lg font-extrabold text-white">{{ reviewItem.Company || '-' }}</span>
+                <span class="px-2 py-0.5 bg-white/10 text-sky-200 rounded-md text-xs font-bold">{{ reviewItem['Model Type'] || '-' }}</span>
+              </div>
+              <div class="text-xs text-slate-300 mt-0.5 flex flex-wrap items-center gap-3">
+                <span>📅 日期：<strong class="text-white font-mono">{{ formatDate(reviewItem.Timestamp) }}</strong></span>
+                <span>👷 負責工程師：<strong class="text-white">{{ reviewItem.Owner || '-' }}</strong></span>
+                <span>🗂️ 產品別：<strong class="text-sky-300">{{ currentSheet }}</strong></span>
+                <span class="text-slate-400 font-mono text-[11px]">({{ currentReviewIndex + 1 }} / {{ filteredIssues.length }})</span>
+              </div>
+            </div>
+          </div>
+
+          <div class="flex items-center gap-2">
+            <button 
+              type="button" 
+              @click="popoutReviewWindow(reviewItem)" 
+              class="px-3 py-1.5 bg-white/10 hover:bg-white/20 text-sky-200 border border-white/20 rounded-xl text-xs font-bold flex items-center gap-1 transition"
+              title="彈出獨立瀏覽器視窗（可自由調整大小或移至雙螢幕）">
+              <span>↗ 獨立新視窗開啟</span>
+            </button>
+            <button 
+              type="button" 
+              @click="editFromReview()" 
+              class="px-3 py-1.5 bg-sky-600 hover:bg-sky-500 text-white rounded-xl text-xs font-bold flex items-center gap-1 transition shadow">
+              <span>✏️ 編輯此案</span>
+            </button>
+            <button @click="showReviewModal = false" class="text-slate-300 hover:text-white text-lg font-bold px-2 py-1 rounded-lg hover:bg-white/10">✕</button>
+          </div>
+        </div>
+
+        <!-- 審查視窗主要內容區（完整展開不裁切） -->
+        <div class="flex-1 overflow-y-auto p-5 sm:p-6 space-y-4 bg-slate-50/70">
+          
+          <!-- 服務類別、工時與零件摘要列 -->
+          <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
+            <div class="bg-white p-3.5 rounded-2xl border border-sky-200 shadow-sm flex flex-wrap justify-between items-center gap-2">
+              <div>
+                <div class="text-[11px] font-bold text-slate-500 mb-1">服務合約類別與工時明細</div>
+                <div class="flex flex-wrap items-center gap-1.5">
+                  <span v-for="cat in getCategories(reviewItem['Service Category'])" :key="cat" class="px-2 py-0.5 bg-sky-100 text-sky-800 font-bold text-xs rounded border border-sky-200">
+                    {{ cat }}
+                  </span>
+                  <span v-if="!reviewItem['Service Category']" class="text-xs text-slate-400">未指定類別</span>
+                </div>
+                <div class="text-xs font-mono text-slate-700 mt-1.5">
+                  人數: <strong>{{ getVal(reviewItem, 'Engineers Count', 0) }}</strong> 人 ｜ 
+                  On-site: <strong>{{ getVal(reviewItem, 'Onsite Regular Hours', 0) }}</strong>h ｜ 
+                  合約: <strong>{{ getVal(reviewItem, 'Contract Regular Hours', 0) }}</strong>h ｜ 
+                  OT: <strong class="text-rose-600">{{ getVal(reviewItem, 'OT Hours', 0) }}</strong>h
+                </div>
+              </div>
+              <div class="bg-indigo-50 px-3.5 py-2 rounded-xl border border-indigo-200 text-right">
+                <div class="text-[10px] font-bold text-indigo-800">總計費工時</div>
+                <div class="text-xl font-black text-indigo-700 font-mono">{{ getVal(reviewItem, 'Total Charged Hours', 0) }} <span class="text-xs">hrs</span></div>
+              </div>
+            </div>
+
+            <div class="bg-white p-3.5 rounded-2xl border border-sky-200 shadow-sm flex flex-col justify-center">
+              <div class="text-[11px] font-bold text-slate-500 mb-1">🔩 更換零件資訊 (Replaced Parts)</div>
+              <div class="grid grid-cols-2 gap-2 text-xs">
+                <div class="bg-slate-50 p-2 rounded-xl border border-slate-200/80">
+                  <span class="text-slate-400 text-[10px] block">零件類別 (Category)</span>
+                  <strong class="text-slate-900 text-sm">{{ reviewItem['Replace Parts Category'] || '無 (None)' }}</strong>
+                </div>
+                <div class="bg-slate-50 p-2 rounded-xl border border-slate-200/80">
+                  <span class="text-slate-400 text-[10px] block">零件料號 (Part Number)</span>
+                  <strong class="text-sky-900 font-mono text-sm">{{ reviewItem['Replace Parts PN'] || '無 (None)' }}</strong>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- 問題描述 (Issue Description) -->
+          <div class="bg-white p-4 rounded-2xl border border-slate-200 shadow-sm space-y-1.5">
+            <div class="text-xs font-extrabold text-slate-700 flex items-center gap-1.5">
+              <span>📌 問題描述 (Issue Description)</span>
+            </div>
+            <div class="text-sm sm:text-base text-slate-900 whitespace-pre-line leading-relaxed bg-slate-50 p-3.5 rounded-xl border border-slate-200/70">
+              {{ reviewItem['Issue Description'] || '（無描述）' }}
+            </div>
+          </div>
+
+          <!-- 處置步驟 (Actions Done) -->
+          <div class="bg-white p-4 rounded-2xl border border-sky-200 shadow-sm space-y-1.5">
+            <div class="text-xs font-extrabold text-sky-900 flex items-center gap-1.5">
+              <span>🛠️ 處置步驟與維修紀錄 (Actions Done)</span>
+            </div>
+            <div class="text-sm sm:text-base text-slate-950 whitespace-pre-line leading-relaxed bg-sky-50/60 p-4 rounded-xl border-l-4 border-sky-600">
+              {{ reviewItem['Actions Done'] || '（尚無處置紀錄）' }}
+            </div>
+          </div>
+
+          <!-- 後續計畫 (Plan to Do) & 殘留問題 (Remain Issue) -->
+          <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+            <div class="bg-amber-50/90 p-4 rounded-2xl border border-amber-300 shadow-sm space-y-1.5">
+              <div class="text-xs font-extrabold text-amber-950">📋 後續計畫 (Plan to Do - 關注事項)</div>
+              <div class="text-sm text-amber-900 font-semibold whitespace-pre-line leading-relaxed bg-white/80 p-3 rounded-xl border border-amber-200 min-h-[70px]">
+                {{ reviewItem['Plan to Do'] || '無' }}
+              </div>
+            </div>
+
+            <div class="bg-rose-50/90 p-4 rounded-2xl border border-rose-300 shadow-sm space-y-1.5">
+              <div class="text-xs font-extrabold text-rose-950">⚠️ 殘留問題 (Remain Issue - 警示追蹤)</div>
+              <div class="text-sm text-rose-900 font-semibold whitespace-pre-line leading-relaxed bg-white/80 p-3 rounded-xl border border-rose-200 min-h-[70px]">
+                {{ reviewItem['Remain Issue'] || '無' }}
+              </div>
+            </div>
+          </div>
+
+        </div>
+
+        <!-- 審查視窗底部導覽列（支援上一筆 / 下一筆快速切換 Review） -->
+        <div class="bg-white px-5 py-3 border-t border-slate-200 flex justify-between items-center flex-shrink-0">
+          <div class="flex items-center gap-2">
+            <button 
+              type="button" 
+              @click="navigateReview(-1)" 
+              :disabled="currentReviewIndex <= 0"
+              class="px-3.5 py-1.5 bg-slate-100 hover:bg-sky-100 text-slate-800 font-bold rounded-xl text-xs disabled:opacity-40 transition">
+              ← 上一筆案子
+            </button>
+            <button 
+              type="button" 
+              @click="navigateReview(1)" 
+              :disabled="currentReviewIndex >= filteredIssues.length - 1"
+              class="px-3.5 py-1.5 bg-slate-100 hover:bg-sky-100 text-slate-800 font-bold rounded-xl text-xs disabled:opacity-40 transition">
+              下一筆案子 →
+            </button>
+          </div>
+          <button @click="showReviewModal = false" class="px-5 py-1.5 bg-slate-900 hover:bg-slate-700 text-white font-bold rounded-xl text-xs">
+            關閉視窗
+          </button>
+        </div>
+
       </div>
     </div>
 
@@ -769,6 +935,10 @@
         const recordDate = ref('');
         const selectedCategories = ref([]);
 
+        // 案件完整審查視窗狀態
+        const showReviewModal = ref(false);
+        const reviewItem = ref(null);
+
         const customCompanies = ref(JSON.parse(localStorage.getItem('ptw_custom_companies') || '[]'));
         const selectedCompanyGroup = ref('');
 
@@ -972,7 +1142,7 @@
           return html;
         };
 
-        // 彈出獨立新視窗（可自由調整大小、移到雙螢幕，並可在視窗內直接搜尋）
+        // 彈出 AI 獨立新視窗
         const popoutAIWindow = (customContent = null, customModel = null, customQuery = null) => {
           const initialContent = customContent !== null ? customContent : aiStandaloneResult.value;
           const initialModel = customModel !== null ? customModel : aiSearchModel.value;
@@ -1068,6 +1238,89 @@
       }
     }
   <\/script>
+</body>
+</html>`);
+          popup.document.close();
+          popup.focus();
+        };
+
+        // 彈出單一案子完整審查的獨立瀏覽器視窗
+        const popoutReviewWindow = (item) => {
+          if (!item) return;
+          const esc = (s) => String(s || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+          const hasRemain = item['Remain Issue'] && String(item['Remain Issue']).trim() !== '';
+          const hasPlan = item['Plan to Do'] && String(item['Plan to Do']).trim() !== '';
+          const statusBadge = hasRemain
+            ? '<span style="background:#e11d48;color:#fff;padding:4px 10px;border-radius:999px;font-weight:800;font-size:12px;">● 警示 (Remain Issue)</span>'
+            : hasPlan
+              ? '<span style="background:#f59e0b;color:#0f172a;padding:4px 10px;border-radius:999px;font-weight:800;font-size:12px;">● 關注 (Plan to Do)</span>'
+              : '<span style="background:#10b981;color:#0f172a;padding:4px 10px;border-radius:999px;font-weight:800;font-size:12px;">✓ 已結案 (Closed)</span>';
+
+          const popup = window.open('', 'PTW_Case_Review_Window', 'width=1100,height=820,resizable=yes,scrollbars=yes');
+          if (!popup) {
+            alert('瀏覽器封鎖了彈出視窗，請在網址列右側允許彈出式視窗後再試！');
+            return;
+          }
+
+          popup.document.open();
+          popup.document.write(`<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+  <meta charset="UTF-8">
+  <title>📋 案件完整審查 - ${esc(item['Tool ID'] || '')} (${esc(item.Company || '')})</title>
+  <style>
+    body { font-family: system-ui, -apple-system, sans-serif; background: #f1f5f9; color: #0f172a; margin: 0; padding: 20px; }
+    .top { background: #0f172a; color: #fff; padding: 18px 22px; border-radius: 16px; margin-bottom: 16px; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px; }
+    .top h1 { margin: 6px 0 4px 0; font-size: 20px; color: #7dd3fc; }
+    .meta { font-size: 13px; color: #cbd5e1; }
+    .card { background: #fff; border: 1px solid #cbd5e1; border-radius: 14px; padding: 16px 20px; margin-bottom: 14px; box-shadow: 0 1px 3px rgba(0,0,0,0.04); }
+    .card-title { font-size: 12px; font-weight: 800; color: #475569; margin-bottom: 8px; text-transform: uppercase; letter-spacing: 0.5px; }
+    .content { white-space: pre-line; line-height: 1.65; font-size: 15px; background: #f8fafc; padding: 14px; border-radius: 10px; border: 1px solid #e2e8f0; }
+    .action-box { background: #f0f9ff; border-left: 4px solid #0284c7; }
+    .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+    .plan-box { background: #fffbeb; border-color: #fcd34d; }
+    .remain-box { background: #fff1f2; border-color: #fda4af; }
+  </style>
+</head>
+<body>
+  <div class="top">
+    <div>
+      ${statusBadge}
+      <h1>${esc(item['Tool ID'] || '-')} ｜ ${esc(item.Company || '-')} (${esc(item['Model Type'] || '-')})</h1>
+      <div class="meta">📅 日期：<strong>${esc(formatDate(item.Timestamp))}</strong> ｜ 👷 負責工程師：<strong>${esc(item.Owner || '-')}</strong> ｜ 🗂️ 產品別：<strong>${esc(currentSheet.value)}</strong></div>
+    </div>
+    <div style="text-align:right;background:rgba(255,255,255,0.1);padding:10px 16px;border-radius:12px;">
+      <div style="font-size:11px;color:#bae6fd;">總計費工時</div>
+      <div style="font-size:22px;font-weight:900;color:#fff;">${esc(getVal(item, 'Total Charged Hours', 0))} hrs</div>
+      <div style="font-size:11px;color:#cbd5e1;">人數:${esc(getVal(item, 'Engineers Count', 0))} | Onsite:${esc(getVal(item, 'Onsite Regular Hours', 0))}h | OT:${esc(getVal(item, 'OT Hours', 0))}h</div>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="card-title">📌 問題描述 (Issue Description)</div>
+    <div class="content">${esc(item['Issue Description'] || '（無描述）')}</div>
+  </div>
+
+  <div class="card">
+    <div class="card-title" style="color:#0369a1;">🛠️ 處置步驟與維修紀錄 (Actions Done)</div>
+    <div class="content action-box">${esc(item['Actions Done'] || '（尚無處置紀錄）')}</div>
+  </div>
+
+  <div class="grid2">
+    <div class="card plan-box">
+      <div class="card-title" style="color:#92400e;">📋 後續計畫 (Plan to Do)</div>
+      <div class="content" style="background:#fff;">${esc(item['Plan to Do'] || '無')}</div>
+    </div>
+    <div class="card remain-box">
+      <div class="card-title" style="color:#9f1239;">⚠️ 殘留問題 (Remain Issue)</div>
+      <div class="content" style="background:#fff;">${esc(item['Remain Issue'] || '無')}</div>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="card-title">🔩 更換零件資訊 (Replaced Parts)</div>
+    <div style="font-size:14px;">類別：<strong>${esc(item['Replace Parts Category'] || '無')}</strong> ｜ 料號 (PN)：<strong style="font-family:monospace;">${esc(item['Replace Parts PN'] || '無')}</strong></div>
+  </div>
 </body>
 </html>`);
           popup.document.close();
@@ -1233,6 +1486,32 @@
 
           return list;
         });
+
+        // 案件完整審查視窗控制
+        const currentReviewIndex = computed(() => {
+          if (!reviewItem.value) return -1;
+          return filteredIssues.value.findIndex(i => i.ID === reviewItem.value.ID);
+        });
+
+        const openReviewModal = (item) => {
+          reviewItem.value = item;
+          showReviewModal.value = true;
+        };
+
+        const navigateReview = (step) => {
+          const idx = currentReviewIndex.value;
+          if (idx === -1) return;
+          const nextIdx = idx + step;
+          if (nextIdx >= 0 && nextIdx < filteredIssues.value.length) {
+            reviewItem.value = filteredIssues.value[nextIdx];
+          }
+        };
+
+        const editFromReview = () => {
+          const target = reviewItem.value;
+          showReviewModal.value = false;
+          if (target) openModal(target);
+        };
 
         const dashboardStats = computed(() => {
           var list = timeFilteredIssues.value;
@@ -1527,6 +1806,13 @@
           isEdit,
           loading,
           submitting,
+          showReviewModal,
+          reviewItem,
+          currentReviewIndex,
+          openReviewModal,
+          navigateReview,
+          editFromReview,
+          popoutReviewWindow,
           aiLoading,
           aiResult,
           showAIModal,

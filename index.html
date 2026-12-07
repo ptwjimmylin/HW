@@ -176,11 +176,15 @@
         </div>
       </div>
 
-      <!-- 期間工時總覽面板 -->
+      <!-- 期間工時總覽面板（會隨月份與公司篩選即時更新） -->
       <div class="bg-white/95 backdrop-blur-sm p-2 sm:px-3 sm:py-2 rounded-xl border border-sky-300 shadow-sm flex flex-col md:flex-row items-start md:items-center justify-between gap-2 text-xs">
-        <div class="flex items-center gap-1.5">
+        <div class="flex items-center gap-1.5 flex-wrap">
           <span class="px-2 py-0.5 bg-sky-600 text-white font-bold rounded text-[10px] sm:text-[11px]">⏱️ 期間工時總覽</span>
-          <span class="text-slate-500 text-[10px] sm:text-[11px]">統計當前查詢結果</span>
+          <span v-if="selectedCompanyFilter !== 'ALL'" class="px-2 py-0.5 bg-amber-100 text-amber-900 border border-amber-300 font-extrabold rounded text-[10px] sm:text-[11px] flex items-center gap-1">
+            🏢 {{ selectedCompanyFilter.replace('GROUP:', '') }}
+            <button @click="selectedCompanyFilter = 'ALL'" class="text-amber-700 hover:text-amber-950 ml-0.5">✕</button>
+          </span>
+          <span v-else class="text-slate-500 text-[10px] sm:text-[11px]">統計當前查詢結果（全部公司）</span>
         </div>
         <div class="flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px]">
           <div>On-site 計費: <span class="font-bold text-sky-900 font-mono">{{ hoursSummary.onsiteCharged }}h</span></div>
@@ -219,6 +223,19 @@
               <input type="date" v-model="endDate" title="結束" class="bg-white border border-sky-300 rounded px-1 py-0.5 text-[11px] font-bold text-slate-800 focus:outline-none w-1/2 sm:w-auto">
               <button @click="startDate = ''; endDate = '';" v-if="startDate || endDate" class="text-sky-700 hover:text-sky-900 font-bold text-[11px]">重置</button>
             </div>
+          </div>
+
+          <!-- 手機版快速公司下拉選單 -->
+          <div class="block md:hidden w-full">
+            <select v-model="selectedCompanyFilter" class="w-full bg-sky-50 border border-sky-300 rounded-lg px-2 py-1 text-xs font-bold text-sky-950 focus:outline-none">
+              <option value="ALL">🏢 全部公司 (All Companies)</option>
+              <optgroup v-if="companyFilterOptions.groups.length > 0" label="集團總覽 (含所有廠區)">
+                <option v-for="grp in companyFilterOptions.groups" :key="'m-grp-' + grp" :value="'GROUP:' + grp">{{ grp }}（全廠區）</option>
+              </optgroup>
+              <optgroup label="依個別廠別篩選">
+                <option v-for="comp in companyFilterOptions.exact" :key="'m-ex-' + comp" :value="comp">{{ comp }}</option>
+              </optgroup>
+            </select>
           </div>
 
           <div class="relative flex-1 sm:w-64">
@@ -265,7 +282,7 @@
     </div>
     <!-- 固定頂部區塊結束 -->
 
-    <!-- 手機版專屬卡片式視圖 (Mobile View：點擊卡片開啟完整審查視窗) -->
+    <!-- 手機版專屬卡片式視圖 (Mobile View) -->
     <div class="block md:hidden space-y-3">
       <div 
         v-for="item in filteredIssues" 
@@ -358,7 +375,7 @@
       </div>
     </div>
 
-    <!-- 電腦/平板滿版表格視圖 (Desktop View：點擊任一列開啟完整審查視窗) -->
+    <!-- 電腦/平板滿版表格視圖 (Desktop View：COMPANY / MODEL 欄位内建公司下拉篩選選單) -->
     <div class="hidden md:block bg-white rounded-xl shadow-md border border-sky-200">
       <div class="w-full">
         <table class="w-full text-left text-slate-800 border-collapse text-table-body" style="table-layout: fixed;">
@@ -368,12 +385,44 @@
                 v-for="(col, index) in columns" 
                 :key="index" 
                 :style="{ width: col.width + '%' }" 
-                :class="['relative py-2.5 px-2 border-r border-sky-100 select-none overflow-hidden text-ellipsis whitespace-nowrap', col.key === 'Timestamp' ? 'cursor-pointer hover:bg-sky-100 transition' : '', col.key === 'Status' ? 'text-center' : '']"
+                :class="['relative py-2 px-2 border-r border-sky-100 select-none align-middle', col.key === 'Timestamp' ? 'cursor-pointer hover:bg-sky-100 transition' : '', col.key === 'Status' ? 'text-center' : '']"
                 @click="col.key === 'Timestamp' ? toggleSortOrder() : null">
-                <div class="flex items-center gap-1" :class="col.key === 'Status' ? 'justify-center' : ''">
+                
+                <!-- COMPANY / MODEL 欄位專屬：標題 + 公司過濾下拉選單 -->
+                <div v-if="col.key === 'Company'" class="space-y-1" @click.stop>
+                  <div class="flex items-center justify-between gap-1 overflow-hidden text-ellipsis whitespace-nowrap">
+                    <span>{{ col.label }}</span>
+                    <button 
+                      v-if="selectedCompanyFilter !== 'ALL'" 
+                      @click="selectedCompanyFilter = 'ALL'" 
+                      title="清除公司篩選"
+                      class="text-[10px] text-rose-600 hover:text-rose-800 font-black px-1 rounded bg-rose-50 border border-rose-200">
+                      ✕
+                    </button>
+                  </div>
+                  <select 
+                    v-model="selectedCompanyFilter" 
+                    :class="['w-full rounded px-1.5 py-0.5 text-[11px] font-bold border focus:outline-none cursor-pointer normal-case tracking-normal', selectedCompanyFilter !== 'ALL' ? 'bg-amber-100 border-amber-400 text-amber-950' : 'bg-white border-sky-300 text-sky-900']">
+                    <option value="ALL">全部公司 ({{ timeFilteredIssues.length }})</option>
+                    <optgroup v-if="companyFilterOptions.groups.length > 0" label="集團總覽 (含所有廠區)">
+                      <option v-for="grp in companyFilterOptions.groups" :key="'grp-' + grp" :value="'GROUP:' + grp">
+                        {{ grp }}（全廠區）
+                      </option>
+                    </optgroup>
+                    <optgroup label="依個別廠別篩選">
+                      <option v-for="comp in companyFilterOptions.exact" :key="'ex-' + comp" :value="comp">
+                        {{ comp }}
+                      </option>
+                    </optgroup>
+                  </select>
+                </div>
+
+                <!-- 其他一般欄位標題 -->
+                <div v-else class="flex items-center gap-1 overflow-hidden text-ellipsis whitespace-nowrap" :class="col.key === 'Status' ? 'justify-center' : ''">
                   <span>{{ col.label }}</span>
                   <span v-if="col.key === 'Timestamp'" class="text-sky-600 font-black">{{ sortOrder === 'desc' ? '↓' : '↑' }}</span>
                 </div>
+
                 <div class="resizer" @mousedown.stop="startResize($event, index)"></div>
               </th>
               <th class="py-2.5 px-1 w-[4.5%] text-center">Act</th>
@@ -483,14 +532,12 @@
       </div>
     </div>
 
-    <!-- 週會案件完整審查視窗 (Case Review Modal：點擊任一列開啟，完整顯示所有內容並支援上下筆切換與獨立視窗彈出) -->
+    <!-- 週會案件完整審查視窗 (Case Review Modal) -->
     <div v-if="showReviewModal && reviewItem" @click.self="showReviewModal = false" class="fixed inset-0 bg-slate-900/65 backdrop-blur-sm flex items-end sm:items-center justify-center p-0 sm:p-4 z-50">
       <div class="resizable-ai-dialog bg-white rounded-t-3xl sm:rounded-3xl w-full sm:w-[92vw] max-w-6xl max-h-[94vh] flex flex-col shadow-2xl border border-sky-200 overflow-hidden">
         
-        <!-- 審查視窗頂部標題列 -->
         <div class="bg-gradient-to-r from-slate-900 via-sky-950 to-slate-900 text-white px-5 py-4 flex flex-wrap justify-between items-center gap-3 flex-shrink-0">
           <div class="flex items-center gap-3">
-            <!-- 狀態燈號徽章 -->
             <span v-if="reviewItem['Remain Issue'] && String(reviewItem['Remain Issue']).trim() !== ''" class="px-2.5 py-1 bg-rose-600 text-white font-black text-xs rounded-full shadow flex items-center gap-1.5">
               <span class="w-2 h-2 rounded-full bg-white animate-ping"></span> 警示 (Remain Issue)
             </span>
@@ -535,10 +582,7 @@
           </div>
         </div>
 
-        <!-- 審查視窗主要內容區（完整展開不裁切） -->
         <div class="flex-1 overflow-y-auto p-5 sm:p-6 space-y-4 bg-slate-50/70">
-          
-          <!-- 服務類別、工時與零件摘要列 -->
           <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
             <div class="bg-white p-3.5 rounded-2xl border border-sky-200 shadow-sm flex flex-wrap justify-between items-center gap-2">
               <div>
@@ -577,7 +621,6 @@
             </div>
           </div>
 
-          <!-- 問題描述 (Issue Description) -->
           <div class="bg-white p-4 rounded-2xl border border-slate-200 shadow-sm space-y-1.5">
             <div class="text-xs font-extrabold text-slate-700 flex items-center gap-1.5">
               <span>📌 問題描述 (Issue Description)</span>
@@ -587,7 +630,6 @@
             </div>
           </div>
 
-          <!-- 處置步驟 (Actions Done) -->
           <div class="bg-white p-4 rounded-2xl border border-sky-200 shadow-sm space-y-1.5">
             <div class="text-xs font-extrabold text-sky-900 flex items-center gap-1.5">
               <span>🛠️ 處置步驟與維修紀錄 (Actions Done)</span>
@@ -597,7 +639,6 @@
             </div>
           </div>
 
-          <!-- 後續計畫 (Plan to Do) & 殘留問題 (Remain Issue) -->
           <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
             <div class="bg-amber-50/90 p-4 rounded-2xl border border-amber-300 shadow-sm space-y-1.5">
               <div class="text-xs font-extrabold text-amber-950">📋 後續計畫 (Plan to Do - 關注事項)</div>
@@ -613,10 +654,8 @@
               </div>
             </div>
           </div>
-
         </div>
 
-        <!-- 審查視窗底部導覽列（支援上一筆 / 下一筆快速切換 Review） -->
         <div class="bg-white px-5 py-3 border-t border-slate-200 flex justify-between items-center flex-shrink-0">
           <div class="flex items-center gap-2">
             <button 
@@ -883,12 +922,12 @@
       { key: 'Status', label: 'Status', width: 4 },
       { key: 'Timestamp', label: 'Timestamp', width: 7 },
       { key: 'ServiceType', label: 'Service & Hours', width: 12 },
-      { key: 'Company', label: 'Company / Model', width: 8.5 },
-      { key: 'ToolID', label: 'Tool ID / Owner', width: 8 },
+      { key: 'Company', label: 'Company / Model', width: 9.5 },
+      { key: 'ToolID', label: 'Tool ID / Owner', width: 7.5 },
       { key: 'IssueDescription', label: 'Issue Description', width: 17 },
       { key: 'ActionsDone', label: 'Actions Done', width: 19 },
-      { key: 'PlanToDo', label: 'Plan to Do', width: 9.5 },
-      { key: 'RemainIssue', label: 'Remain Issue', width: 9.5 },
+      { key: 'PlanToDo', label: 'Plan to Do', width: 9 },
+      { key: 'RemainIssue', label: 'Remain Issue', width: 9 },
       { key: 'ReplaceParts', label: 'Parts Info', width: 6.5 }
     ];
 
@@ -922,6 +961,7 @@
         const endDate = ref('');
         const sortOrder = ref('desc');
 
+        const selectedCompanyFilter = ref('ALL');
         const searchQuery = ref('');
         const statusFilter = ref('ALL');
         
@@ -935,7 +975,6 @@
         const recordDate = ref('');
         const selectedCategories = ref([]);
 
-        // 案件完整審查視窗狀態
         const showReviewModal = ref(false);
         const reviewItem = ref(null);
 
@@ -1022,7 +1061,7 @@
         const aiStandaloneLoading = ref(false);
         const aiStandaloneResult = ref('');
 
-        const CACHE_VERSION = 'ptw_columns_percent_v20';
+        const CACHE_VERSION = 'ptw_columns_percent_v21';
         const loadSavedColumns = () => {
           try {
             const saved = localStorage.getItem(CACHE_VERSION);
@@ -1142,7 +1181,6 @@
           return html;
         };
 
-        // 彈出 AI 獨立新視窗
         const popoutAIWindow = (customContent = null, customModel = null, customQuery = null) => {
           const initialContent = customContent !== null ? customContent : aiStandaloneResult.value;
           const initialModel = customModel !== null ? customModel : aiSearchModel.value;
@@ -1244,7 +1282,6 @@
           popup.focus();
         };
 
-        // 彈出單一案子完整審查的獨立瀏覽器視窗
         const popoutReviewWindow = (item) => {
           if (!item) return;
           const esc = (s) => String(s || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
@@ -1403,6 +1440,7 @@
         const switchSheet = (sheetName) => {
           currentSheet.value = sheetName;
           statusFilter.value = 'ALL';
+          selectedCompanyFilter.value = 'ALL';
           fetchData();
         };
 
@@ -1443,8 +1481,45 @@
           }
         });
 
+        // 動態產生目前時間區間內的公司下拉選項（包含集團總覽如 TSMC/UMC 與個別廠別如 TSMC 14A/UMC 8F）
+        const companyFilterOptions = computed(() => {
+          const exactSet = new Set();
+          const groupSet = new Set();
+
+          timeFilteredIssues.value.forEach(item => {
+            const comp = String(item.Company || '').trim();
+            if (!comp) return;
+            exactSet.add(comp);
+
+            const upper = comp.toUpperCase();
+            if (upper.startsWith('TSMC')) groupSet.add('TSMC');
+            else if (upper.startsWith('UMC')) groupSet.add('UMC');
+            else if (upper.startsWith('PSMC')) groupSet.add('PSMC');
+            else if (upper.startsWith('ENNOSTAR')) groupSet.add('Ennostar');
+          });
+
+          return {
+            groups: Array.from(groupSet).sort(),
+            exact: Array.from(exactSet).sort()
+          };
+        });
+
+        // 依公司過濾後的基礎清單（讓狀態卡片與工時總覽同步反映該公司的統計）
+        const companyFilteredIssues = computed(() => {
+          const list = timeFilteredIssues.value;
+          if (!selectedCompanyFilter.value || selectedCompanyFilter.value === 'ALL') {
+            return list;
+          }
+          if (selectedCompanyFilter.value.startsWith('GROUP:')) {
+            const grp = selectedCompanyFilter.value.replace('GROUP:', '').toUpperCase();
+            return list.filter(i => String(i.Company || '').trim().toUpperCase().startsWith(grp));
+          }
+          const target = selectedCompanyFilter.value.toLowerCase();
+          return list.filter(i => String(i.Company || '').trim().toLowerCase() === target);
+        });
+
         const filteredIssues = computed(() => {
-          var list = [...timeFilteredIssues.value];
+          var list = [...companyFilteredIssues.value];
 
           if (statusFilter.value === 'PLAN') {
             list = list.filter(i => i['Plan to Do'] && String(i['Plan to Do']).trim() !== '');
@@ -1487,7 +1562,6 @@
           return list;
         });
 
-        // 案件完整審查視窗控制
         const currentReviewIndex = computed(() => {
           if (!reviewItem.value) return -1;
           return filteredIssues.value.findIndex(i => i.ID === reviewItem.value.ID);
@@ -1514,7 +1588,7 @@
         };
 
         const dashboardStats = computed(() => {
-          var list = timeFilteredIssues.value;
+          var list = companyFilteredIssues.value;
           return {
             total: list.length,
             hasPlan: list.filter(i => i['Plan to Do'] && String(i['Plan to Do']).trim() !== '').length,
@@ -1797,6 +1871,8 @@
           endDate,
           recordDate,
           sortOrder,
+          selectedCompanyFilter,
+          companyFilterOptions,
           searchQuery,
           parsedSearchTerms,
           statusFilter,
@@ -1834,6 +1910,7 @@
           calculatedOnsiteHours,
           calculatedOTHours,
           calculatedTotalHours,
+          timeFilteredIssues,
           filteredIssues,
           dashboardStats,
           hoursSummary,

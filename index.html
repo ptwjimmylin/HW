@@ -115,7 +115,7 @@
 <body class="bg-sky-100/70 min-h-screen text-slate-800 p-2 sm:p-4 antialiased selection:bg-sky-600 selection:text-white pb-10">
   <div id="app" class="w-full mx-auto space-y-3">
     
-    <!-- 固定頂部區塊：往下拉 Slide Bar 時保持固定不動 -->
+    <!-- 固定頂部區塊 -->
     <div id="stickyTopHeader" class="md:sticky md:top-0 md:z-30 bg-sky-100/95 backdrop-blur-md pt-1 pb-2.5 -mx-2 px-2 sm:-mx-4 sm:px-4 space-y-2.5 border-b border-sky-200/80 shadow-sm">
       
       <!-- 頂部標題與產品切換 -->
@@ -176,7 +176,7 @@
         </div>
       </div>
 
-      <!-- 期間工時總覽面板（會隨月份與公司篩選即時更新） -->
+      <!-- 期間工時總覽面板 -->
       <div class="bg-white/95 backdrop-blur-sm p-2 sm:px-3 sm:py-2 rounded-xl border border-sky-300 shadow-sm flex flex-col md:flex-row items-start md:items-center justify-between gap-2 text-xs">
         <div class="flex items-center gap-1.5 flex-wrap">
           <span class="px-2 py-0.5 bg-sky-600 text-white font-bold rounded text-[10px] sm:text-[11px]">⏱️ 期間工時總覽</span>
@@ -225,7 +225,6 @@
             </div>
           </div>
 
-          <!-- 手機版快速公司下拉選單 -->
           <div class="block md:hidden w-full">
             <select v-model="selectedCompanyFilter" class="w-full bg-sky-50 border border-sky-300 rounded-lg px-2 py-1 text-xs font-bold text-sky-950 focus:outline-none">
               <option value="ALL">🏢 全部公司 (All Companies)</option>
@@ -267,7 +266,6 @@
           </div>
         </div>
 
-        <!-- 右側按鈕組：AI 歷史案例查詢 + 新增機況 -->
         <div class="flex flex-col sm:flex-row gap-2 w-full md:w-auto mt-1 md:mt-0">
           <button @click="openAIQueryModal()" class="w-full sm:w-auto bg-gradient-to-r from-indigo-600 to-purple-600 hover:from-indigo-700 hover:to-purple-700 text-white font-bold px-3.5 py-2 md:py-1.5 rounded-lg shadow-md transition flex items-center justify-center gap-1.5">
             <span>🤖 AI 歷史案例查詢</span>
@@ -375,7 +373,7 @@
       </div>
     </div>
 
-    <!-- 電腦/平板滿版表格視圖 (Desktop View：COMPANY / MODEL 欄位内建公司下拉篩選選單) -->
+    <!-- 電腦/平板滿版表格視圖 (Desktop View) -->
     <div class="hidden md:block bg-white rounded-xl shadow-md border border-sky-200">
       <div class="w-full">
         <table class="w-full text-left text-slate-800 border-collapse text-table-body" style="table-layout: fixed;">
@@ -388,7 +386,6 @@
                 :class="['relative py-2 px-2 border-r border-sky-100 select-none align-middle', col.key === 'Timestamp' ? 'cursor-pointer hover:bg-sky-100 transition' : '', col.key === 'Status' ? 'text-center' : '']"
                 @click="col.key === 'Timestamp' ? toggleSortOrder() : null">
                 
-                <!-- COMPANY / MODEL 欄位專屬：標題 + 公司過濾下拉選單 -->
                 <div v-if="col.key === 'Company'" class="space-y-1" @click.stop>
                   <div class="flex items-center justify-between gap-1 overflow-hidden text-ellipsis whitespace-nowrap">
                     <span>{{ col.label }}</span>
@@ -417,7 +414,6 @@
                   </select>
                 </div>
 
-                <!-- 其他一般欄位標題 -->
                 <div v-else class="flex items-center gap-1 overflow-hidden text-ellipsis whitespace-nowrap" :class="col.key === 'Status' ? 'justify-center' : ''">
                   <span>{{ col.label }}</span>
                   <span v-if="col.key === 'Timestamp'" class="text-sky-600 font-black">{{ sortOrder === 'desc' ? '↓' : '↑' }}</span>
@@ -745,7 +741,7 @@
         <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
           <div class="bg-sky-50/70 border border-sky-200 p-2.5 sm:p-3 rounded-2xl">
             <label class="block text-xs font-bold text-sky-950 mb-1">📅 選擇機況紀錄日期 (Record Date)</label>
-            <input type="date" v-model="recordDate" class="w-full bg-white border border-sky-300 rounded-xl px-3 py-1.5 text-xs sm:text-sm font-bold text-slate-800 focus:ring-2 focus:ring-sky-500 focus:outline-none">
+            <input type="date" v-model="recordDate" @change="onRecordDateChange()" class="w-full bg-white border border-sky-300 rounded-xl px-3 py-1.5 text-xs sm:text-sm font-bold text-slate-800 focus:ring-2 focus:ring-sky-500 focus:outline-none">
           </div>
 
           <div class="bg-slate-50 border border-slate-200 p-2.5 sm:p-3 rounded-2xl space-y-1">
@@ -757,54 +753,81 @@
             </div>
             <div class="flex flex-wrap gap-3 pt-1">
               <label v-for="cat in ['Warranty', 'Project', 'On-site', 'Contract']" :key="cat" class="flex items-center gap-1.5 cursor-pointer select-none text-xs font-bold text-slate-700">
-                <input type="checkbox" :value="cat" v-model="selectedCategories" class="w-4 h-4 rounded text-sky-600 focus:ring-sky-500 border-slate-300">
+                <input type="checkbox" :value="cat" v-model="selectedCategories" @change="recalcHoursFromTime()" class="w-4 h-4 rounded text-sky-600 focus:ring-sky-500 border-slate-300">
                 <span>{{ cat }}</span>
               </label>
             </div>
           </div>
         </div>
 
-        <div class="bg-indigo-50/70 border border-indigo-200 p-3 sm:p-4 rounded-2xl space-y-2">
+        <!-- 上下班時間自動試算工時區塊 -->
+        <div class="bg-indigo-50/70 border border-indigo-200 p-3 sm:p-4 rounded-2xl space-y-2.5">
           <div class="text-xs font-extrabold text-indigo-955 flex flex-col sm:flex-row justify-between gap-1">
-            <span>⏱️ Fab Service 工時填寫與試算</span>
-            <span class="text-[10px] sm:text-[11px] font-normal text-indigo-700">正常: 09:00~18:00 | OT/假日雙倍 (OT × 2)</span>
+            <span>⏱️ Fab Service 上下班時間自動算工時</span>
+            <span class="text-[10px] sm:text-[11px] font-normal text-indigo-700">正常班: 09:00~18:00 ｜ 早於 09:00 / 晚於 18:00 / 假日颱風週末全天 OT (× 2)</span>
           </div>
 
-          <div class="grid grid-cols-2 sm:grid-cols-4 gap-2 sm:gap-3">
-            <div>
+          <!-- 第一排：人數、上班時間、下班時間、假日/週末/颱風假勾選 -->
+          <div class="grid grid-cols-2 sm:grid-cols-12 gap-2 sm:gap-3 items-end">
+            <div class="sm:col-span-2">
               <label class="block text-[11px] font-bold text-slate-800 mb-0.5">人數 (Count)</label>
-              <input type="number" min="0" step="1" v-model.number="form.engineersCount" placeholder="人數" class="w-full bg-white border border-slate-300 rounded-xl px-2.5 py-1.5 text-xs sm:text-sm font-bold focus:outline-none">
+              <input type="number" min="1" step="1" v-model.number="form.engineersCount" class="w-full bg-white border border-slate-300 rounded-xl px-2.5 py-1.5 text-xs sm:text-sm font-bold focus:outline-none">
             </div>
-            <div>
-              <label class="block text-[11px] font-bold text-indigo-950 mb-0.5">On-site (計費)</label>
-              <input type="number" min="0" step="0.5" v-model.number="form.onsiteHours" placeholder="hrs" class="w-full bg-white border border-indigo-300 rounded-xl px-2.5 py-1.5 text-xs sm:text-sm font-bold text-indigo-950 focus:outline-none">
+
+            <div class="sm:col-span-3">
+              <label class="block text-[11px] font-bold text-indigo-950 mb-0.5">🟢 上班時間 (Start)</label>
+              <input type="time" v-model="workStartTime" @change="recalcHoursFromTime()" class="w-full bg-white border border-indigo-300 rounded-xl px-2.5 py-1.5 text-xs sm:text-sm font-bold text-indigo-950 focus:ring-2 focus:ring-indigo-500 focus:outline-none">
             </div>
-            <div>
-              <label class="block text-[11px] font-bold text-slate-800 mb-0.5">合約工時 (免計)</label>
-              <input type="number" min="0" step="0.5" v-model.number="form.contractHours" placeholder="hrs" class="w-full bg-white border border-slate-300 rounded-xl px-2.5 py-1.5 text-xs sm:text-sm font-bold text-slate-700 focus:outline-none">
+
+            <div class="sm:col-span-3">
+              <label class="block text-[11px] font-bold text-indigo-950 mb-0.5">🔴 下班時間 (End)</label>
+              <input type="time" v-model="workEndTime" @change="recalcHoursFromTime()" class="w-full bg-white border border-indigo-300 rounded-xl px-2.5 py-1.5 text-xs sm:text-sm font-bold text-indigo-950 focus:ring-2 focus:ring-indigo-500 focus:outline-none">
             </div>
-            <div>
-              <label class="block text-[11px] font-bold text-rose-700 mb-0.5">OT 加班 (加倍)</label>
-              <input type="number" min="0" step="0.5" v-model.number="form.otHours" placeholder="hrs" class="w-full bg-white border border-rose-300 rounded-xl px-2.5 py-1.5 text-xs sm:text-sm font-bold text-rose-700 focus:outline-none">
+
+            <div class="col-span-2 sm:col-span-4">
+              <label class="flex items-center gap-2 bg-rose-50/90 border border-rose-300 rounded-xl px-3 py-1.5 cursor-pointer select-none">
+                <input type="checkbox" v-model="isSpecialHoliday" @change="recalcHoursFromTime()" class="w-4 h-4 rounded text-rose-600 focus:ring-rose-500 border-rose-300">
+                <span class="text-[11px] font-extrabold text-rose-800">Holiday / Weekend / Typhoon 假 (全天 × 2)</span>
+              </label>
             </div>
           </div>
 
-          <div class="bg-white p-2.5 rounded-xl border border-indigo-100 flex justify-between items-center text-xs">
-            <div class="text-[11px]">
-              On-site: <span class="font-bold text-indigo-900">{{ calculatedOnsiteHours }}h</span> | OT: <span class="font-bold text-rose-600">{{ calculatedOTHours }}h</span>
+          <!-- 第二排：自動帶出的各類小時數（仍可手動微調） -->
+          <div class="grid grid-cols-3 gap-2 sm:gap-3 pt-1 border-t border-indigo-200/70">
+            <div>
+              <label class="block text-[10.5px] font-bold text-indigo-950 mb-0.5">On-site 正常時數 (09~18計費)</label>
+              <input type="number" min="0" step="0.5" v-model.number="form.onsiteHours" class="w-full bg-white border border-indigo-200 rounded-xl px-2.5 py-1 text-xs font-bold text-indigo-950 focus:outline-none">
+            </div>
+            <div>
+              <label class="block text-[10.5px] font-bold text-slate-700 mb-0.5">合約正常時數 (09~18免計)</label>
+              <input type="number" min="0" step="0.5" v-model.number="form.contractHours" class="w-full bg-white border border-slate-200 rounded-xl px-2.5 py-1 text-xs font-bold text-slate-700 focus:outline-none">
+            </div>
+            <div>
+              <label class="block text-[10.5px] font-bold text-rose-700 mb-0.5">OT 加班時數 (系統自動 × 2)</label>
+              <input type="number" min="0" step="0.5" v-model.number="form.otHours" class="w-full bg-white border border-rose-300 rounded-xl px-2.5 py-1 text-xs font-bold text-rose-700 focus:outline-none">
+            </div>
+          </div>
+
+          <div class="bg-white p-2.5 rounded-xl border border-indigo-100 flex flex-wrap justify-between items-center gap-2 text-xs">
+            <div class="text-[11px] space-x-2">
+              <span>On-site 計費: <strong class="text-indigo-900">{{ calculatedOnsiteHours }}h</strong></span>
+              <span>｜</span>
+              <span>OT 加倍後: <strong class="text-rose-600">{{ calculatedOTHours }}h</strong> <span class="text-[10px] text-slate-400">({{ form.otHours }}h × {{ form.engineersCount }}人 × 2)</span></span>
             </div>
             <div class="text-right">
-              <span class="text-slate-400 font-bold uppercase text-[9px] mr-1">總計費:</span>
+              <span class="text-slate-400 font-bold uppercase text-[9px] mr-1">總計費工時:</span>
               <span class="text-lg sm:text-2xl font-black text-indigo-700 font-mono">{{ calculatedTotalHours }} <span class="text-xs">hrs</span></span>
             </div>
           </div>
         </div>
 
-        <!-- 客戶公司與廠別選單區塊 -->
+        <!-- 客戶公司 → 廠別 → 機台編號 (Tool ID) → 自動帶入 Model Type -->
         <div class="bg-sky-50/50 border border-sky-200 p-3 rounded-2xl space-y-2.5">
           <div class="grid grid-cols-1 md:grid-cols-12 gap-2.5 items-start">
-            <div class="md:col-span-5 space-y-1.5">
-              <label class="block text-[11px] font-bold text-slate-700">客戶公司與廠別 (Company / Fab)</label>
+            
+            <!-- 1. 客戶公司與廠別 -->
+            <div class="md:col-span-4 space-y-1">
+              <label class="block text-[11px] font-bold text-slate-700">1. 客戶公司與廠別 (Company / Fab)</label>
               <div class="flex gap-1.5">
                 <select v-model="selectedCompanyGroup" @change="onCompanyGroupChange()" class="w-1/2 bg-white border border-sky-300 rounded-xl px-2 py-1.5 text-xs font-bold text-slate-800 focus:outline-none">
                   <option value="">-- 選擇公司 --</option>
@@ -813,29 +836,60 @@
                 </select>
                 <input 
                   v-model="form.Company" 
-                  placeholder="可選廠別或直接輸入新公司"
+                  @input="onCompanyInputManual()"
+                  placeholder="點下方廠別或手動輸入"
                   class="w-1/2 bg-white border border-sky-300 rounded-xl px-2.5 py-1.5 text-xs font-bold text-sky-950 focus:ring-2 focus:ring-sky-500 focus:outline-none">
               </div>
             </div>
 
-            <div class="md:col-span-2">
-              <label class="block text-[11px] font-bold text-slate-700 mb-1.5">機台型號 (Model Type)</label>
-              <input v-model="form['Model Type']" class="w-full bg-white border border-sky-200 rounded-xl px-2.5 py-1.5 text-xs font-semibold focus:outline-none">
+            <!-- 2. 機台編號 (Tool ID：依廠區自動提供下拉選單，並支援手動輸入) -->
+            <div class="md:col-span-4 space-y-1">
+              <div class="flex justify-between items-center">
+                <label class="block text-[11px] font-bold text-slate-700">2. 機台編號 (Tool ID)</label>
+                <button 
+                  v-if="availableToolsForFab.length > 0"
+                  type="button" 
+                  @click="manualToolInput = !manualToolInput" 
+                  class="text-[10px] font-bold text-sky-700 hover:underline">
+                  {{ manualToolInput ? '切回下拉選單' : '切換手動輸入' }}
+                </button>
+              </div>
+              
+              <select 
+                v-if="availableToolsForFab.length > 0 && !manualToolInput" 
+                v-model="selectedToolKey" 
+                @change="onSelectToolFromDropdown()"
+                class="w-full bg-white border border-sky-300 rounded-xl px-2.5 py-1.5 text-xs font-bold text-sky-950 focus:ring-2 focus:ring-sky-500 focus:outline-none">
+                <option value="">-- 請選擇 {{ form.Company }} 機台 ({{ availableToolsForFab.length }} 台) --</option>
+                <option v-for="(t, idx) in availableToolsForFab" :key="idx" :value="t.serial + '||' + t.model">
+                  {{ t.serial }} （Model: {{ t.model }}）
+                </option>
+                <option value="__MANUAL__">✏️ 其他機台（手動輸入）...</option>
+              </select>
+
+              <input 
+                v-else
+                v-model="form['Tool ID']" 
+                placeholder="輸入機台編號 (Tool ID)"
+                class="w-full bg-white border border-sky-300 rounded-xl px-2.5 py-1.5 text-xs font-bold text-sky-950 focus:ring-2 focus:ring-sky-500 focus:outline-none">
             </div>
 
-            <div class="md:col-span-3">
-              <label class="block text-[11px] font-bold text-slate-700 mb-1.5">機台編號 (Tool ID)</label>
-              <input v-model="form['Tool ID']" class="w-full bg-white border border-sky-200 rounded-xl px-2.5 py-1.5 text-xs font-semibold focus:outline-none">
+            <!-- 3. 機台型號 (Model Type：選完機台自動帶入，亦可修改) -->
+            <div class="md:col-span-2">
+              <label class="block text-[11px] font-bold text-slate-700 mb-1">3. 機台型號 (Model)</label>
+              <input v-model="form['Model Type']" placeholder="自動帶入或手填" class="w-full bg-white border border-sky-200 rounded-xl px-2.5 py-1.5 text-xs font-bold text-slate-800 focus:outline-none">
             </div>
 
+            <!-- 4. 負責工程師 -->
             <div class="md:col-span-2">
-              <label class="block text-[11px] font-bold text-slate-700 mb-1.5">負責工程師 (Owner)</label>
+              <label class="block text-[11px] font-bold text-slate-700 mb-1">4. 負責工程師 (Owner)</label>
               <input v-model="form.Owner" class="w-full bg-white border border-sky-200 rounded-xl px-2.5 py-1.5 text-xs font-semibold focus:outline-none">
             </div>
           </div>
 
+          <!-- 廠別快速按鈕列 -->
           <div v-if="currentFabList.length > 0" class="flex flex-wrap items-center gap-1.5 pt-1 border-t border-sky-200/70">
-            <span class="text-[10px] font-bold text-sky-800 mr-1">🏭 點選 {{ selectedCompanyGroup }} 廠別：</span>
+            <span class="text-[10px] font-bold text-sky-800 mr-1">🏭 點選 {{ selectedCompanyGroup }} 廠別（選完自動篩選右側機台）：</span>
             <button 
               type="button"
               v-for="fab in currentFabList" 
@@ -933,9 +987,149 @@
 
     const PRESET_COMPANY_FABS = {
       'TSMC': ['12P1', '12P2', '12P3', '12P4', '3', '2', '5', '6', '8', '15A', '15B', '14A', '14B', '18A', '18B', '3E'],
-      'UMC': ['8AB', '8C', '8D', '8E', '8F', '12A'],
+      'UMC': ['8AB', '8C', '8D', '8E', '8F', '8S', '12A'],
       'Ennostar': [],
       'PSMC': ['8A', '8B', '12P1', '12P2', '12P3', '12P4']
+    };
+
+    // 完整廠區機台與型號資料庫（依據廠區機台對照總表建置）
+    const FAB_TOOL_DATABASE = {
+      'TSMC 2': [
+        { serial: 'BSEM6', model: '8620' },
+        { serial: 'BSEM-7', model: '8820' },
+        { serial: 'BSEM8', model: '8820' }
+      ],
+      'TSMC 3': [
+        { serial: 'CECD01', model: '8800' },
+        { serial: 'CECD02', model: '8820' },
+        { serial: 'CPCD01', model: '8820' },
+        { serial: 'CPCDD1', model: '8820' },
+        { serial: 'DECD01', model: '8820' },
+        { serial: 'DPCDD5', model: '8840' },
+        { serial: 'CPCDD2', model: '9200' },
+        { serial: 'DPCDA1', model: '9200' },
+        { serial: 'DPCDD1', model: '9200' },
+        { serial: 'CECD04', model: '9220' },
+        { serial: 'CPCDE2', model: '9220' },
+        { serial: 'DPCDA2', model: '9260' },
+        { serial: 'DPCDA3', model: '9360' },
+        { serial: 'DECD04', model: '9260A' }
+      ],
+      'TSMC 3E': [
+        { serial: 'DPCDD', model: '8840' },
+        { serial: 'DPCDD2', model: '8840' },
+        { serial: 'DPCDD5', model: '8840' }
+      ],
+      'TSMC 5': [
+        { serial: 'ASEM2', model: '8840' },
+        { serial: 'BSEM1', model: '9200' },
+        { serial: 'BSEM6', model: '9200' },
+        { serial: 'BSEM4', model: '9220' },
+        { serial: 'BSEM5', model: '9220' },
+        { serial: 'BSEM7', model: '9360' }
+      ],
+      'TSMC 6': [
+        { serial: 'BCDP07', model: '9260' },
+        { serial: 'BCDP08', model: '9260' },
+        { serial: 'BCDP17', model: '9360' },
+        { serial: 'BPCD20', model: '9360' }
+      ],
+      'TSMC 8': [
+        { serial: 'BPCD03', model: '8840' },
+        { serial: 'AECD04', model: '9200' },
+        { serial: 'BECD02', model: '9200' },
+        { serial: 'BECD03', model: '9200' },
+        { serial: 'BPCD05', model: '9220' },
+        { serial: 'BPCD08', model: '9260' },
+        { serial: 'APCD11', model: '9360' },
+        { serial: 'BPCD10', model: '9360' },
+        { serial: 'BECD05', model: '9380' },
+        { serial: 'BECD03', model: '9200S' }
+      ],
+      'TSMC 12P1': [
+        { serial: 'BPCD28', model: '9360' },
+        { serial: 'NPCD37', model: '9360' },
+        { serial: 'BPCD28', model: '9380' },
+        { serial: 'NPCD05', model: '9380' }
+      ],
+      'TSMC 12P3': [
+        { serial: 'CPCD03', model: '9380' }
+      ],
+      'TSMC 12P4': [
+        { serial: 'GPCD06', model: 'CG4000' },
+        { serial: 'GPCD16', model: 'CG4000' }
+      ],
+      'TSMC 14A': [
+        { serial: 'FPCD72', model: 'CG4000' },
+        { serial: 'FPCD7C', model: 'CG4000' },
+        { serial: 'FPCD7D', model: 'CG4000' },
+        { serial: 'FPCD72', model: 'CG4100' },
+        { serial: 'FPCD78', model: 'CG4100' },
+        { serial: 'FPCD7D', model: 'CG4100' },
+        { serial: 'FDCD73', model: 'CG4100' }
+      ],
+      'TSMC 15A': [
+        { serial: 'PPCD07', model: 'CG4100' },
+        { serial: 'PPCD23', model: 'CG4100' },
+        { serial: 'QPCD20', model: 'CG4100' }
+      ],
+      'TSMC 15B': [
+        { serial: 'QPCD30', model: 'CG6300' },
+        { serial: 'QPCD38', model: 'CG6300' },
+        { serial: 'RPCD03', model: 'CG6300' },
+        { serial: 'RPCD21', model: 'CG6300' },
+        { serial: 'RPCD24', model: 'CG6300' },
+        { serial: 'RPCD26', model: 'CG6300' },
+        { serial: 'SPCD10', model: 'CG6300' },
+        { serial: 'TPCD67', model: 'CG6300' },
+        { serial: 'TPCD68', model: 'CG6300' }
+      ],
+      'UMC 8S': [
+        { serial: 'LISEM07', model: '9300' },
+        { serial: 'LISEM08', model: '9300' },
+        { serial: 'LISEM10', model: '9300' },
+        { serial: 'S2SEM09', model: '9300' }
+      ],
+      'UMC 8F': [
+        { serial: 'DS01', model: '-' },
+        { serial: 'SEM-1E', model: '9200' },
+        { serial: 'SEM-4P', model: '9200' },
+        { serial: 'SEM-5P', model: '9200' },
+        { serial: 'SEM-8P', model: '9200' },
+        { serial: 'SEM-10P', model: '9220' },
+        { serial: 'SEM-11P', model: '9220' },
+        { serial: 'SEM-13P', model: '9220' },
+        { serial: 'SEM-4P', model: '9220' },
+        { serial: 'SEM-6P', model: '9220' },
+        { serial: 'SEM-8P', model: '9220' },
+        { serial: 'SEM-9E', model: '9220' },
+        { serial: 'SEM-13P', model: '9260' },
+        { serial: 'SEM-14P', model: '9260' },
+        { serial: 'SEM-15P', model: '9260' },
+        { serial: 'SEM-14P', model: '9260A' }
+      ],
+      'UMC 8E': [
+        { serial: 'CMH-A7', model: '8840' },
+        { serial: 'CMH-A7', model: '9200' },
+        { serial: 'CMH-15', model: '9220' },
+        { serial: 'CMH-A9', model: '9220' }
+      ],
+      'UMC 8D': [
+        { serial: 'SEMCD-20', model: '9220' },
+        { serial: 'SEMCD-21', model: '9220' },
+        { serial: 'ADICD-10', model: '9380' },
+        { serial: '8100XP', model: 'KLA 8100XP' }
+      ],
+      'UMC 8C': [
+        { serial: 'LSEM-05', model: '9200' },
+        { serial: 'LSEM05', model: '9200' },
+        { serial: 'LSEM5', model: '9200' }
+      ],
+      'UMC 12A': [
+        { serial: 'CUAEICD07', model: '9380' },
+        { serial: 'ADICD-A02', model: 'CG4100' },
+        { serial: 'AE1CD-12', model: 'CG4100' }
+      ]
     };
 
     createApp({
@@ -975,11 +1169,18 @@
         const recordDate = ref('');
         const selectedCategories = ref([]);
 
+        // 上下班時間自動試算狀態
+        const workStartTime = ref('');
+        const workEndTime = ref('');
+        const isSpecialHoliday = ref(false);
+
         const showReviewModal = ref(false);
         const reviewItem = ref(null);
 
         const customCompanies = ref(JSON.parse(localStorage.getItem('ptw_custom_companies') || '[]'));
         const selectedCompanyGroup = ref('');
+        const selectedToolKey = ref('');
+        const manualToolInput = ref(false);
 
         const allCompanyNames = computed(() => {
           const base = Object.keys(PRESET_COMPANY_FABS);
@@ -997,7 +1198,21 @@
           return PRESET_COMPANY_FABS[selectedCompanyGroup.value] || [];
         });
 
+        // 依據目前選擇的客戶公司與廠別，自動取出對應的機台清單
+        const availableToolsForFab = computed(() => {
+          const rawComp = String(form.value.Company || '').trim().toUpperCase();
+          if (!rawComp) return [];
+          for (const key in FAB_TOOL_DATABASE) {
+            if (key.toUpperCase() === rawComp) {
+              return FAB_TOOL_DATABASE[key];
+            }
+          }
+          return [];
+        });
+
         const onCompanyGroupChange = () => {
+          selectedToolKey.value = '';
+          manualToolInput.value = false;
           if (selectedCompanyGroup.value === '__CUSTOM__') {
             form.value.Company = '';
             return;
@@ -1014,6 +1229,27 @@
         const selectFab = (fab) => {
           if (selectedCompanyGroup.value && selectedCompanyGroup.value !== '__CUSTOM__') {
             form.value.Company = `${selectedCompanyGroup.value} ${fab}`;
+            selectedToolKey.value = '';
+            manualToolInput.value = false;
+          }
+        };
+
+        const onCompanyInputManual = () => {
+          selectedToolKey.value = '';
+          manualToolInput.value = false;
+        };
+
+        const onSelectToolFromDropdown = () => {
+          if (selectedToolKey.value === '__MANUAL__') {
+            manualToolInput.value = true;
+            form.value['Tool ID'] = '';
+            return;
+          }
+          if (!selectedToolKey.value) return;
+          const parts = selectedToolKey.value.split('||');
+          form.value['Tool ID'] = parts[0] || '';
+          if (parts[1] && parts[1] !== '-') {
+            form.value['Model Type'] = parts[1];
           }
         };
 
@@ -1033,6 +1269,30 @@
           selectedCompanyGroup.value = '__CUSTOM__';
         };
 
+        const syncToolDropdownFromForm = () => {
+          const tools = availableToolsForFab.value;
+          const currentTool = String(form.value['Tool ID'] || '').trim();
+          const currentModel = String(form.value['Model Type'] || '').trim();
+          if (tools.length === 0) {
+            selectedToolKey.value = '';
+            manualToolInput.value = false;
+            return;
+          }
+          if (!currentTool) {
+            selectedToolKey.value = '';
+            manualToolInput.value = false;
+            return;
+          }
+          const exactMatch = tools.find(t => t.serial === currentTool && t.model === currentModel) || tools.find(t => t.serial === currentTool);
+          if (exactMatch) {
+            selectedToolKey.value = exactMatch.serial + '||' + exactMatch.model;
+            manualToolInput.value = false;
+          } else {
+            selectedToolKey.value = '__MANUAL__';
+            manualToolInput.value = true;
+          }
+        };
+
         const rememberCustomCompany = (companyStr) => {
           const raw = String(companyStr || '').trim();
           if (!raw) return;
@@ -1042,6 +1302,66 @@
             customCompanies.value.push(firstToken);
             localStorage.setItem('ptw_custom_companies', JSON.stringify(customCompanies.value));
           }
+        };
+
+        // 偵測日期是否為週六或週日，自動勾選 Holiday/Weekend 雙倍
+        const onRecordDateChange = () => {
+          if (!recordDate.value) return;
+          const parts = recordDate.value.split('-');
+          const d = new Date(Number(parts[0]), Number(parts[1]) - 1, Number(parts[2]));
+          const day = d.getDay();
+          isSpecialHoliday.value = (day === 0 || day === 6);
+          recalcHoursFromTime();
+        };
+
+        // 依上下班時間自動計算正常工時 (09:00~18:00) 與 OT 時數 (<09:00 或 >18:00 或假日全天)
+        const recalcHoursFromTime = () => {
+          if (!workStartTime.value || !workEndTime.value) return;
+
+          const parseMinutes = (tStr) => {
+            const [h, m] = tStr.split(':').map(Number);
+            return h * 60 + m;
+          };
+
+          const startMin = parseMinutes(workStartTime.value);
+          let endMin = parseMinutes(workEndTime.value);
+          if (endMin <= startMin) {
+            // 若跨午夜（例如 22:00 ~ 02:00），加 24 小時
+            endMin += 1440;
+          }
+
+          const totalMinutes = endMin - startMin;
+          const roundHalf = (mins) => Math.round((mins / 60) * 100) / 100;
+
+          let regularMins = 0;
+          let otMins = 0;
+
+          if (isSpecialHoliday.value) {
+            // Holiday / Weekend / Typhoon 假：全段時數皆為 Overtime (*2)
+            regularMins = 0;
+            otMins = totalMinutes;
+          } else {
+            // 平日 09:00 (540分) ~ 18:00 (1080分) 為正常工時，其餘皆為 OT
+            const regStart = 9 * 60;  // 540
+            const regEnd = 18 * 60;   // 1080
+            const overlapStart = Math.max(startMin, regStart);
+            const overlapEnd = Math.min(endMin, regEnd);
+            regularMins = Math.max(0, overlapEnd - overlapStart);
+            otMins = Math.max(0, totalMinutes - regularMins);
+          }
+
+          const regHrs = roundHalf(regularMins);
+          const otHrs = roundHalf(otMins);
+
+          const isOnsite = selectedCategories.value.includes('On-site');
+          if (isOnsite) {
+            form.value.onsiteHours = regHrs;
+            form.value.contractHours = 0;
+          } else {
+            form.value.onsiteHours = 0;
+            form.value.contractHours = regHrs;
+          }
+          form.value.otHours = otHrs;
         };
 
         const parsedSearchTerms = computed(() => {
@@ -1367,17 +1687,17 @@
         const calculatedOnsiteHours = computed(() => {
           var count = Number(form.value.engineersCount || 0);
           var hrs = Number(form.value.onsiteHours || 0);
-          return count * hrs;
+          return Math.round(count * hrs * 100) / 100;
         });
 
         const calculatedOTHours = computed(() => {
           var count = Number(form.value.engineersCount || 0);
           var hrs = Number(form.value.otHours || 0);
-          return count * hrs * 2;
+          return Math.round(count * hrs * 2 * 100) / 100;
         });
 
         const calculatedTotalHours = computed(() => {
-          return calculatedOnsiteHours.value + calculatedOTHours.value;
+          return Math.round((calculatedOnsiteHours.value + calculatedOTHours.value) * 100) / 100;
         });
 
         const startResize = (e, index) => {
@@ -1481,7 +1801,6 @@
           }
         });
 
-        // 動態產生目前時間區間內的公司下拉選項（包含集團總覽如 TSMC/UMC 與個別廠別如 TSMC 14A/UMC 8F）
         const companyFilterOptions = computed(() => {
           const exactSet = new Set();
           const groupSet = new Set();
@@ -1504,7 +1823,6 @@
           };
         });
 
-        // 依公司過濾後的基礎清單（讓狀態卡片與工時總覽同步反映該公司的統計）
         const companyFilteredIssues = computed(() => {
           const list = timeFilteredIssues.value;
           if (!selectedCompanyFilter.value || selectedCompanyFilter.value === 'ALL') {
@@ -1624,7 +1942,14 @@
             if (cat.includes('Contract')) contractHrs += (count * contract);
           });
 
-          return { onsiteCharged, otCharged, totalCharged, warrantyHrs, projectHrs, contractHrs };
+          return {
+            onsiteCharged: Math.round(onsiteCharged * 100) / 100,
+            otCharged: Math.round(otCharged * 100) / 100,
+            totalCharged: Math.round(totalCharged * 100) / 100,
+            warrantyHrs: Math.round(warrantyHrs * 100) / 100,
+            projectHrs: Math.round(projectHrs * 100) / 100,
+            contractHrs: Math.round(contractHrs * 100) / 100
+          };
         });
 
         const askAIHistory = async () => {
@@ -1707,6 +2032,8 @@
 
         const openModal = (item = null) => {
           aiResult.value = '';
+          workStartTime.value = '';
+          workEndTime.value = '';
           if (item) {
             isEdit.value = true;
             form.value = {
@@ -1729,14 +2056,24 @@
               otHours: Number(getVal(item, 'OT Hours', 0))
             };
             syncCompanyGroupFromText(item.Company);
+            syncToolDropdownFromForm();
             selectedCategories.value = getCategories(getVal(item, 'Service Category', ''));
             var localD = getLocalDateStr(item.Timestamp);
             recordDate.value = localD || getLocalDateStr(new Date());
+            const parts = recordDate.value.split('-');
+            const d = new Date(Number(parts[0]), Number(parts[1]) - 1, Number(parts[2]));
+            isSpecialHoliday.value = (d.getDay() === 0 || d.getDay() === 6);
           } else {
             isEdit.value = false;
             recordDate.value = getLocalDateStr(new Date());
+            const parts = recordDate.value.split('-');
+            const d = new Date(Number(parts[0]), Number(parts[1]) - 1, Number(parts[2]));
+            isSpecialHoliday.value = (d.getDay() === 0 || d.getDay() === 6);
+
             selectedCategories.value = [];
             selectedCompanyGroup.value = '';
+            selectedToolKey.value = '';
+            manualToolInput.value = false;
             form.value = {
               ID: '',
               Timestamp: '',
@@ -1870,6 +2207,11 @@
           startDate,
           endDate,
           recordDate,
+          workStartTime,
+          workEndTime,
+          isSpecialHoliday,
+          onRecordDateChange,
+          recalcHoursFromTime,
           sortOrder,
           selectedCompanyFilter,
           companyFilterOptions,
@@ -1901,8 +2243,13 @@
           selectedCompanyGroup,
           allCompanyNames,
           currentFabList,
+          availableToolsForFab,
+          selectedToolKey,
+          manualToolInput,
           onCompanyGroupChange,
           selectFab,
+          onCompanyInputManual,
+          onSelectToolFromDropdown,
           getVal,
           getCategories,
           renderMarkdownTable,

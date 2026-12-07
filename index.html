@@ -130,14 +130,26 @@
           </div>
         </div>
         
-        <div class="flex gap-1.5 bg-sky-100/80 p-1 rounded-xl border border-sky-200 w-full md:w-auto">
+        <div class="flex flex-wrap items-center gap-2 w-full md:w-auto">
+          <!-- 一鍵統一 10、11 月及所有歷史舊廠別名稱按鈕 -->
           <button 
-            v-for="product in ['Hitachi', 'SEZ_SpinTec']" 
-            :key="product"
-            @click="switchSheet(product)"
-            :class="['flex-1 md:flex-none px-5 py-1.5 rounded-lg font-bold text-xs tracking-wide transition-all duration-200 shadow-sm text-center', currentSheet === product ? 'bg-sky-600 text-white border border-sky-700 shadow-md' : 'bg-white text-slate-700 hover:bg-sky-50 border border-sky-200']">
-            {{ product }}
+            type="button"
+            @click="normalizeAllSheetFabs()"
+            :disabled="normalizingFabs"
+            title="將試算表中 10、11 月及所有舊格式（如 TSMC F3、TSMC FAB3、TSMC F3E）自動統一寫回為 TSMC 3、TSMC 3E..."
+            class="px-3 py-1.5 rounded-lg font-bold text-xs bg-amber-50 hover:bg-amber-100 text-amber-900 border border-amber-300 shadow-sm transition disabled:opacity-50">
+            {{ normalizingFabs ? '⏳ 統一廠別中...' : '🧹 統一舊廠別名稱' }}
           </button>
+
+          <div class="flex gap-1.5 bg-sky-100/80 p-1 rounded-xl border border-sky-200 flex-1 md:flex-none">
+            <button 
+              v-for="product in ['Hitachi', 'SEZ_SpinTec']" 
+              :key="product"
+              @click="switchSheet(product)"
+              :class="['flex-1 md:flex-none px-5 py-1.5 rounded-lg font-bold text-xs tracking-wide transition-all duration-200 shadow-sm text-center', currentSheet === product ? 'bg-sky-600 text-white border border-sky-700 shadow-md' : 'bg-white text-slate-700 hover:bg-sky-50 border border-sky-200']">
+              {{ product }}
+            </button>
+          </div>
         </div>
       </header>
 
@@ -760,10 +772,10 @@
           </div>
         </div>
 
-        <!-- 上下班時間自動試算工時區塊（以 30 分鐘 / 0.5h 為單位四捨五入計算） -->
+        <!-- 上下班時間自動試算工時區塊（專屬 00 / 30 分鐘雙選單，絕不出現 08 分等零碎分鐘） -->
         <div class="bg-indigo-50/70 border border-indigo-200 p-3 sm:p-4 rounded-2xl space-y-2.5">
           <div class="text-xs font-extrabold text-indigo-955 flex flex-col sm:flex-row justify-between gap-1">
-            <span>⏱️ Fab Service 上下班時間自動算工時（以 30 分鐘為單位進位）</span>
+            <span>⏱️ Fab Service 上下班時間自動算工時（僅 00 / 30 分鐘單位）</span>
             <span class="text-[10px] sm:text-[11px] font-normal text-indigo-700">正常班: 09:00~18:00 ｜ 早於 09:00 / 晚於 18:00 / 假日颱風週末 OT (× 2)</span>
           </div>
 
@@ -773,6 +785,7 @@
               <input type="number" min="1" step="1" v-model.number="form.engineersCount" class="w-full bg-white border border-slate-300 rounded-xl px-2.5 py-1.5 text-xs sm:text-sm font-bold focus:outline-none">
             </div>
 
+            <!-- 🟢 上班時間：純小時 + 00/30 分鐘雙選單 -->
             <div class="sm:col-span-3">
               <div class="flex justify-between items-center mb-0.5">
                 <label class="block text-[11px] font-bold text-indigo-950">🟢 上班 (Start)</label>
@@ -780,9 +793,20 @@
                   {{ formatTimeEn(workStartTime) }}
                 </span>
               </div>
-              <input type="time" step="1800" v-model="workStartTime" @change="recalcHoursFromTime()" class="w-full bg-white border border-indigo-300 rounded-xl px-2.5 py-1.5 text-xs sm:text-sm font-bold text-indigo-950 focus:ring-2 focus:ring-indigo-500 focus:outline-none">
+              <div class="flex items-center gap-1">
+                <select v-model="startHour" @change="syncTimeFromSelects()" class="w-3/5 bg-white border border-indigo-300 rounded-xl px-2 py-1.5 text-xs font-bold text-indigo-950 focus:outline-none">
+                  <option value="">時 (HH)</option>
+                  <option v-for="h in hourOptions" :key="'sh-' + h.val" :value="h.val">{{ h.label }}</option>
+                </select>
+                <span class="font-black text-indigo-900">:</span>
+                <select v-model="startMin" @change="syncTimeFromSelects()" class="w-2/5 bg-white border border-indigo-300 rounded-xl px-2 py-1.5 text-xs font-bold text-indigo-950 focus:outline-none">
+                  <option value="00">00 分</option>
+                  <option value="30">30 分</option>
+                </select>
+              </div>
             </div>
 
+            <!-- 🔴 下班時間：純小時 + 00/30 分鐘雙選單 -->
             <div class="sm:col-span-3">
               <div class="flex justify-between items-center mb-0.5">
                 <label class="block text-[11px] font-bold text-indigo-950">🔴 下班 (End)</label>
@@ -790,7 +814,17 @@
                   {{ formatTimeEn(workEndTime) }}
                 </span>
               </div>
-              <input type="time" step="1800" v-model="workEndTime" @change="recalcHoursFromTime()" class="w-full bg-white border border-indigo-300 rounded-xl px-2.5 py-1.5 text-xs sm:text-sm font-bold text-indigo-950 focus:ring-2 focus:ring-indigo-500 focus:outline-none">
+              <div class="flex items-center gap-1">
+                <select v-model="endHour" @change="syncTimeFromSelects()" class="w-3/5 bg-white border border-indigo-300 rounded-xl px-2 py-1.5 text-xs font-bold text-indigo-950 focus:outline-none">
+                  <option value="">時 (HH)</option>
+                  <option v-for="h in hourOptions" :key="'eh-' + h.val" :value="h.val">{{ h.label }}</option>
+                </select>
+                <span class="font-black text-indigo-900">:</span>
+                <select v-model="endMin" @change="syncTimeFromSelects()" class="w-2/5 bg-white border border-indigo-300 rounded-xl px-2 py-1.5 text-xs font-bold text-indigo-950 focus:outline-none">
+                  <option value="00">00 分</option>
+                  <option value="30">30 分</option>
+                </select>
+              </div>
             </div>
 
             <div class="sm:col-span-4">
@@ -1138,6 +1172,27 @@
       ]
     };
 
+    // 自動正規化歷史舊廠別名稱（例如 TSMC F3 / TSMC FAB3 / TsmcFab3 -> TSMC 3；TSMC F3E -> TSMC 3E）
+    const normalizeCompanyFab = (rawName) => {
+      const s = String(rawName || '').trim();
+      if (!s) return '';
+
+      const tsmcMatch = s.match(/^tsmc[\s\-_]*(?:fab|f)?[\s\-_]*([0-9]+[a-z0-9]*)$/i);
+      if (tsmcMatch) return 'TSMC ' + tsmcMatch[1].toUpperCase();
+      if (/^tsmc$/i.test(s)) return 'TSMC';
+
+      const umcMatch = s.match(/^umc[\s\-_]*(?:fab|f)?[\s\-_]*([0-9]+[a-z0-9]*)$/i);
+      if (umcMatch) return 'UMC ' + umcMatch[1].toUpperCase();
+      if (/^umc$/i.test(s)) return 'UMC';
+
+      const psmcMatch = s.match(/^psmc[\s\-_]*(?:fab|f)?[\s\-_]*([0-9]+[a-z0-9]*)$/i);
+      if (psmcMatch) return 'PSMC ' + psmcMatch[1].toUpperCase();
+      if (/^psmc$/i.test(s)) return 'PSMC';
+
+      if (/^ennostar$/i.test(s)) return 'Ennostar';
+      return s;
+    };
+
     createApp({
       setup() {
         const currentSheet = ref('Hitachi');
@@ -1172,12 +1227,34 @@
         const isEdit = ref(false);
         const loading = ref(false);
         const submitting = ref(false);
+        const normalizingFabs = ref(false);
         const recordDate = ref('');
         const selectedCategories = ref([]);
 
+        // 純小時 + 00/30 分鐘雙選單（徹底杜絕 08 分等零碎分鐘）
+        const startHour = ref('');
+        const startMin = ref('00');
+        const endHour = ref('');
+        const endMin = ref('00');
         const workStartTime = ref('');
         const workEndTime = ref('');
         const isSpecialHoliday = ref(false);
+
+        const hourOptions = Array.from({ length: 24 }, (_, i) => {
+          const val = String(i).padStart(2, '0');
+          const period = i >= 12 ? 'PM' : 'AM';
+          const h12 = i % 12 === 0 ? 12 : i % 12;
+          return {
+            val,
+            label: `${val}時 (${String(h12).padStart(2, '0')} ${period})`
+          };
+        });
+
+        const syncTimeFromSelects = () => {
+          workStartTime.value = startHour.value !== '' ? `${startHour.value}:${startMin.value || '00'}` : '';
+          workEndTime.value = endHour.value !== '' ? `${endHour.value}:${endMin.value || '00'}` : '';
+          recalcHoursFromTime();
+        };
 
         const showReviewModal = ref(false);
         const reviewItem = ref(null);
@@ -1221,7 +1298,7 @@
         });
 
         const availableToolsForFab = computed(() => {
-          const rawComp = String(form.value.Company || '').trim().toUpperCase();
+          const rawComp = normalizeCompanyFab(form.value.Company).toUpperCase();
           if (!rawComp) return [];
           for (const key in FAB_TOOL_DATABASE) {
             if (key.toUpperCase() === rawComp) {
@@ -1275,14 +1352,14 @@
         };
 
         const syncCompanyGroupFromText = (companyStr) => {
-          const raw = String(companyStr || '').trim();
+          const raw = normalizeCompanyFab(companyStr);
           if (!raw) {
             selectedCompanyGroup.value = '';
             return;
           }
           const upper = raw.toUpperCase();
           for (const key of allCompanyNames.value) {
-            if (upper === key.toUpperCase() || upper.startsWith(key.toUpperCase() + ' ') || upper.startsWith(key.toUpperCase() + 'FAB')) {
+            if (upper === key.toUpperCase() || upper.startsWith(key.toUpperCase() + ' ')) {
               selectedCompanyGroup.value = key;
               return;
             }
@@ -1315,7 +1392,7 @@
         };
 
         const rememberCustomCompany = (companyStr) => {
-          const raw = String(companyStr || '').trim();
+          const raw = normalizeCompanyFab(companyStr);
           if (!raw) return;
           const firstToken = raw.split(/\s+/)[0];
           const exists = allCompanyNames.value.some(c => c.toLowerCase() === firstToken.toLowerCase() || c.toLowerCase() === raw.toLowerCase());
@@ -1334,7 +1411,6 @@
           recalcHoursFromTime();
         };
 
-        // 以 30 分鐘（0.5 小時）為單位四捨五入計算工時（選 Warranty 或 Project 時，OT 不計算）
         const recalcHoursFromTime = () => {
           if (!workStartTime.value || !workEndTime.value) {
             if (isWarrantyOrProjectNoOT.value) {
@@ -1355,7 +1431,6 @@
           }
 
           const totalMinutes = endMin - startMin;
-          // 每 30 分鐘為一個單位（Math.round(mins / 30) * 0.5）
           const roundTo30Mins = (mins) => Math.round(mins / 30) * 0.5;
 
           if (isWarrantyOrProjectNoOT.value) {
@@ -1392,6 +1467,30 @@
             form.value.contractHours = regHrs;
           }
           form.value.otHours = otHrs;
+        };
+
+        // 批次清洗並寫回 Google Sheet 中 10、11 月及所有舊廠別名稱
+        const normalizeAllSheetFabs = async () => {
+          if (!confirm("確定要將試算表（Hitachi 與 SEZ_SpinTec）中所有舊廠別名稱（例如 TSMC F3、TSMC FAB3、TSMC F3E）自動統一為標準格式（TSMC 3、TSMC 3E...）嗎？")) return;
+          normalizingFabs.value = true;
+          try {
+            const res = await fetch(API_URL, {
+              method: 'POST',
+              headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+              body: JSON.stringify({ action: 'normalizeFabs' })
+            });
+            const json = await res.json();
+            if (json.status === 'success') {
+              alert(`✅ 廠別名稱統一完成！共自動更新了 ${json.updated} 筆歷史資料。`);
+              fetchData();
+            } else {
+              alert('❌ 執行失敗：' + (json.message || '請確認後端 Untitled.gs 是否已更新部署版本'));
+            }
+          } catch (e) {
+            alert('❌ 連線失敗，請確認 Google Apps Script 已發布最新部署版本。');
+          } finally {
+            normalizingFabs.value = false;
+          }
         };
 
         const parsedSearchTerms = computed(() => {
@@ -1778,7 +1877,15 @@
           try {
             var res = await fetch(`${API_URL}?action=read&sheet=${currentSheet.value}&_t=${Date.now()}`);
             var data = await res.json();
-            issues.value = Array.isArray(data) ? data : [];
+            if (Array.isArray(data)) {
+              // 讀取時即時套用廠別正規化（確保 TSMC F3 / TSMC FAB3 等立即顯示為 TSMC 3）
+              issues.value = data.map(row => ({
+                ...row,
+                Company: normalizeCompanyFab(row.Company)
+              }));
+            } else {
+              issues.value = [];
+            }
           } catch (e) {
             console.error("讀取失敗:", e);
           } finally {
@@ -1802,513 +1909,3 @@
           var dayNr = (target.getDay() + 6) % 7;
           target.setDate(target.getDate() - dayNr + 3);
           var firstThursday = new Date(target.getFullYear(), 0, 4);
-          var firstDayNr = (firstThursday.getDay() + 6) % 7;
-          firstThursday.setDate(firstThursday.getDate() - firstDayNr + 3);
-          var weekNo = 1 + Math.round((target - firstThursday) / 604800000);
-          return `${target.getFullYear()}-W${String(weekNo).padStart(2, '0')}`;
-        };
-
-        const timeFilteredIssues = computed(() => {
-          if (dateFilterMode.value === 'week') {
-            if (!selectedWeek.value) return issues.value;
-            return issues.value.filter(i => getWeekString(i.Timestamp) === selectedWeek.value);
-          } else if (dateFilterMode.value === 'month') {
-            if (!selectedMonth.value) return issues.value;
-            return issues.value.filter(i => {
-              var localDate = getLocalDateStr(i.Timestamp);
-              return localDate && localDate.substring(0, 7) === selectedMonth.value;
-            });
-          } else {
-            if (!startDate.value && !endDate.value) return issues.value;
-            return issues.value.filter(i => {
-              var itemDateStr = getLocalDateStr(i.Timestamp);
-              if (!itemDateStr) return false;
-              if (startDate.value && endDate.value) return itemDateStr >= startDate.value && itemDateStr <= endDate.value;
-              if (startDate.value) return itemDateStr >= startDate.value;
-              if (endDate.value) return itemDateStr <= endDate.value;
-              return true;
-            });
-          }
-        });
-
-        const companyFilterOptions = computed(() => {
-          const exactSet = new Set();
-          const groupSet = new Set();
-
-          timeFilteredIssues.value.forEach(item => {
-            const comp = String(item.Company || '').trim();
-            if (!comp) return;
-            exactSet.add(comp);
-
-            const upper = comp.toUpperCase();
-            if (upper.startsWith('TSMC')) groupSet.add('TSMC');
-            else if (upper.startsWith('UMC')) groupSet.add('UMC');
-            else if (upper.startsWith('PSMC')) groupSet.add('PSMC');
-            else if (upper.startsWith('ENNOSTAR')) groupSet.add('Ennostar');
-          });
-
-          return {
-            groups: Array.from(groupSet).sort(),
-            exact: Array.from(exactSet).sort()
-          };
-        });
-
-        const companyFilteredIssues = computed(() => {
-          const list = timeFilteredIssues.value;
-          if (!selectedCompanyFilter.value || selectedCompanyFilter.value === 'ALL') {
-            return list;
-          }
-          if (selectedCompanyFilter.value.startsWith('GROUP:')) {
-            const grp = selectedCompanyFilter.value.replace('GROUP:', '').toUpperCase();
-            return list.filter(i => String(i.Company || '').trim().toUpperCase().startsWith(grp));
-          }
-          const target = selectedCompanyFilter.value.toLowerCase();
-          return list.filter(i => String(i.Company || '').trim().toLowerCase() === target);
-        });
-
-        const filteredIssues = computed(() => {
-          var list = [...companyFilteredIssues.value];
-
-          if (statusFilter.value === 'PLAN') {
-            list = list.filter(i => i['Plan to Do'] && String(i['Plan to Do']).trim() !== '');
-          } else if (statusFilter.value === 'REMAIN') {
-            list = list.filter(i => i['Remain Issue'] && String(i['Remain Issue']).trim() !== '');
-          } else if (statusFilter.value === 'CLOSED') {
-            list = list.filter(i => 
-              (!i['Plan to Do'] || String(i['Plan to Do']).trim() === '') && 
-              (!i['Remain Issue'] || String(i['Remain Issue']).trim() === '')
-            );
-          }
-
-          if (parsedSearchTerms.value.length > 0) {
-            const terms = parsedSearchTerms.value.map(t => t.toLowerCase());
-            list = list.filter(i => {
-              const searchableBlob = [
-                i['Tool ID'],
-                i.Company,
-                i['Model Type'],
-                i.Owner,
-                i['Issue Description'],
-                i['Actions Done'],
-                i['Plan to Do'],
-                i['Remain Issue'],
-                i['Service Category'],
-                i['Replace Parts Category'],
-                i['Replace Parts PN']
-              ].map(v => String(v || '')).join(' ').toLowerCase();
-
-              return terms.every(term => searchableBlob.includes(term));
-            });
-          }
-
-          list.sort((a, b) => {
-            var timeA = new Date(a.Timestamp).getTime() || 0;
-            var timeB = new Date(b.Timestamp).getTime() || 0;
-            return sortOrder.value === 'desc' ? timeB - timeA : timeA - timeB;
-          });
-
-          return list;
-        });
-
-        const currentReviewIndex = computed(() => {
-          if (!reviewItem.value) return -1;
-          return filteredIssues.value.findIndex(i => i.ID === reviewItem.value.ID);
-        });
-
-        const openReviewModal = (item) => {
-          reviewItem.value = item;
-          showReviewModal.value = true;
-        };
-
-        const navigateReview = (step) => {
-          const idx = currentReviewIndex.value;
-          if (idx === -1) return;
-          const nextIdx = idx + step;
-          if (nextIdx >= 0 && nextIdx < filteredIssues.value.length) {
-            reviewItem.value = filteredIssues.value[nextIdx];
-          }
-        };
-
-        const editFromReview = () => {
-          const target = reviewItem.value;
-          showReviewModal.value = false;
-          if (target) openModal(target);
-        };
-
-        const dashboardStats = computed(() => {
-          var list = companyFilteredIssues.value;
-          return {
-            total: list.length,
-            hasPlan: list.filter(i => i['Plan to Do'] && String(i['Plan to Do']).trim() !== '').length,
-            hasRemain: list.filter(i => i['Remain Issue'] && String(i['Remain Issue']).trim() !== '').length,
-            completed: list.filter(i => 
-              (!i['Plan to Do'] || String(i['Plan to Do']).trim() === '') && 
-              (!i['Remain Issue'] || String(i['Remain Issue']).trim() === '')
-            ).length
-          };
-        });
-
-        const hoursSummary = computed(() => {
-          var onsiteCharged = 0;
-          var otCharged = 0;
-          var totalCharged = 0;
-          var warrantyHrs = 0;
-          var projectHrs = 0;
-          var contractHrs = 0;
-
-          filteredIssues.value.forEach(i => {
-            var count = Number(getVal(i, 'Engineers Count', 0));
-            var onsite = Number(getVal(i, 'Onsite Regular Hours', 0));
-            var contract = Number(getVal(i, 'Contract Regular Hours', 0));
-            var ot = Number(getVal(i, 'OT Hours', 0));
-            var cat = String(getVal(i, 'Service Category', ''));
-
-            onsiteCharged += (count * onsite);
-            otCharged += (count * ot * 2);
-            totalCharged += Number(getVal(i, 'Total Charged Hours', (count * onsite) + (count * ot * 2)));
-
-            if (cat.includes('Warranty')) warrantyHrs += (count * contract);
-            if (cat.includes('Project')) projectHrs += (count * contract);
-            if (cat.includes('Contract')) contractHrs += (count * contract);
-          });
-
-          return {
-            onsiteCharged: Math.round(onsiteCharged * 2) / 2,
-            otCharged: Math.round(otCharged * 2) / 2,
-            totalCharged: Math.round(totalCharged * 2) / 2,
-            warrantyHrs: Math.round(warrantyHrs * 2) / 2,
-            projectHrs: Math.round(projectHrs * 2) / 2,
-            contractHrs: Math.round(contractHrs * 2) / 2
-          };
-        });
-
-        const askAIHistory = async () => {
-          var desc = form.value['Issue Description'];
-          if (!desc || desc.trim() === '') {
-            alert("請先在「問題描述 (Issue Description)」填寫異常現象，AI 才能幫您檢索歷史案例！");
-            return;
-          }
-
-          aiLoading.value = true;
-          aiResult.value = "正在比對 Hitachi 與 SEZ_SpinTec 歷史案子，篩選最相關前 5 筆中，請稍候...";
-
-          try {
-            var res = await fetch(API_URL, {
-              method: 'POST',
-              headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-              body: JSON.stringify({
-                action: 'askAI',
-                sheet: currentSheet.value,
-                data: {
-                  "Model Type": form.value['Model Type'],
-                  "Issue Description": desc
-                }
-              })
-            });
-            var json = await res.json();
-            if (json.status === 'success') {
-              aiResult.value = json.reply;
-            } else {
-              aiResult.value = "❌ 診斷錯誤：" + (json.message || "未知錯誤");
-            }
-          } catch (e) {
-            aiResult.value = "❌ 網路連線失敗或 GAS 尚未更新部署版本，請確認後再試。";
-          } finally {
-            aiLoading.value = false;
-          }
-        };
-
-        const openAIQueryModal = () => {
-          aiSearchModel.value = '';
-          aiSearchQuery.value = '';
-          aiStandaloneResult.value = '';
-          showAIModal.value = true;
-        };
-
-        const runStandaloneAIQuery = async () => {
-          if (!aiSearchQuery.value || aiSearchQuery.value.trim() === '') {
-            alert("請輸入要查詢的異常關鍵字或現象！");
-            return;
-          }
-
-          aiStandaloneLoading.value = true;
-          aiStandaloneResult.value = "正在檢索過去所有歷史案子並篩選最相關前 5 筆，請稍候...";
-
-          try {
-            var res = await fetch(API_URL, {
-              method: 'POST',
-              headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-              body: JSON.stringify({
-                action: 'askAI',
-                sheet: currentSheet.value,
-                data: {
-                  "Model Type": aiSearchModel.value,
-                  "Issue Description": aiSearchQuery.value
-                }
-              })
-            });
-            var json = await res.json();
-            if (json.status === 'success') {
-              aiStandaloneResult.value = json.reply;
-            } else {
-              aiStandaloneResult.value = "❌ 查詢錯誤：" + (json.message || "未知錯誤");
-            }
-          } catch (e) {
-            aiStandaloneResult.value = "❌ 網路連線失敗或 GAS 尚未更新部署版本，請確認後再試。";
-          } finally {
-            aiStandaloneLoading.value = false;
-          }
-        };
-
-        const openModal = (item = null) => {
-          aiResult.value = '';
-          workStartTime.value = '';
-          workEndTime.value = '';
-          if (item) {
-            isEdit.value = true;
-            form.value = {
-              ID: item.ID || '',
-              Timestamp: item.Timestamp || '',
-              Company: item.Company || '',
-              'Model Type': item['Model Type'] || '',
-              'Tool ID': item['Tool ID'] || '',
-              Owner: item.Owner || '',
-              'Issue Description': item['Issue Description'] || '',
-              'Actions Done': item['Actions Done'] || '',
-              'Plan to Do': item['Plan to Do'] || '',
-              'Remain Issue': item['Remain Issue'] || '',
-              'Replace Parts Category': item['Replace Parts Category'] || '',
-              'Replace Parts PN': item['Replace Parts PN'] || '',
-              'Service Category': getVal(item, 'Service Category', ''),
-              engineersCount: Number(getVal(item, 'Engineers Count', 1)),
-              onsiteHours: Number(getVal(item, 'Onsite Regular Hours', 0)),
-              contractHours: Number(getVal(item, 'Contract Regular Hours', 0)),
-              otHours: Number(getVal(item, 'OT Hours', 0))
-            };
-            syncCompanyGroupFromText(item.Company);
-            syncToolDropdownFromForm();
-            selectedCategories.value = getCategories(getVal(item, 'Service Category', ''));
-            var localD = getLocalDateStr(item.Timestamp);
-            recordDate.value = localD || getLocalDateStr(new Date());
-            const parts = recordDate.value.split('-');
-            const d = new Date(Number(parts[0]), Number(parts[1]) - 1, Number(parts[2]));
-            isSpecialHoliday.value = (d.getDay() === 0 || d.getDay() === 6);
-          } else {
-            isEdit.value = false;
-            recordDate.value = getLocalDateStr(new Date());
-            const parts = recordDate.value.split('-');
-            const d = new Date(Number(parts[0]), Number(parts[1]) - 1, Number(parts[2]));
-            isSpecialHoliday.value = (d.getDay() === 0 || d.getDay() === 6);
-
-            selectedCategories.value = [];
-            selectedCompanyGroup.value = '';
-            selectedToolKey.value = '';
-            manualToolInput.value = false;
-            form.value = {
-              ID: '',
-              Timestamp: '',
-              Company: '',
-              'Model Type': '',
-              'Tool ID': '',
-              Owner: '',
-              'Issue Description': '',
-              'Actions Done': '',
-              'Plan to Do': '',
-              'Remain Issue': '',
-              'Replace Parts Category': '',
-              'Replace Parts PN': '',
-              'Service Category': '',
-              engineersCount: 1,
-              onsiteHours: 0,
-              contractHours: 0,
-              otHours: 0
-            };
-          }
-          showModal.value = true;
-        };
-
-        const saveData = async () => {
-          submitting.value = true;
-          var action = isEdit.value ? 'update' : 'create';
-          
-          rememberCustomCompany(form.value.Company);
-
-          if (recordDate.value) {
-            var parts = recordDate.value.split('-');
-            var now = new Date();
-            var selectedD = new Date(Number(parts[0]), Number(parts[1]) - 1, Number(parts[2]), now.getHours(), now.getMinutes(), now.getSeconds());
-            form.value.Timestamp = selectedD.toISOString();
-          } else {
-            form.value.Timestamp = new Date().toISOString();
-          }
-
-          form.value['Service Category'] = selectedCategories.value.join(',');
-
-          var payload = {
-            ID: form.value.ID,
-            Timestamp: form.value.Timestamp,
-            Company: String(form.value.Company || '').trim(),
-            "Model Type": form.value['Model Type'],
-            "Tool ID": form.value['Tool ID'],
-            Owner: form.value.Owner,
-            "Issue Description": form.value['Issue Description'],
-            "Actions Done": form.value['Actions Done'],
-            "Plan to Do": form.value['Plan to Do'],
-            "Remain Issue": form.value['Remain Issue'],
-            "Replace Parts Category": form.value['Replace Parts Category'],
-            "Replace Parts PN": form.value['Replace Parts PN'],
-            "Service Category": form.value['Service Category'],
-            engineersCount: Number(form.value.engineersCount || 0),
-            onsiteHours: Number(form.value.onsiteHours || 0),
-            contractHours: Number(form.value.contractHours || 0),
-            otHours: Number(form.value.otHours || 0),
-            "Engineers Count": Number(form.value.engineersCount || 0),
-            "Onsite Regular Hours": Number(form.value.onsiteHours || 0),
-            "Contract Regular Hours": Number(form.value.contractHours || 0),
-            "OT Hours": Number(form.value.otHours || 0)
-          };
-
-          try {
-            await fetch(API_URL, {
-              method: 'POST',
-              headers: {
-                'Content-Type': 'text/plain;charset=utf-8'
-              },
-              body: JSON.stringify({
-                action: action,
-                sheet: currentSheet.value,
-                data: payload
-              })
-            });
-            showModal.value = false;
-            setTimeout(fetchData, 1000);
-          } catch (e) {
-            alert('儲存失敗');
-          } finally {
-            submitting.value = false;
-          }
-        };
-
-        const deleteItem = async (id) => {
-          if (!confirm(`確定要刪除這筆紀錄嗎？`)) return;
-          loading.value = true;
-          try {
-            await fetch(API_URL, {
-              method: 'POST',
-              headers: {
-                'Content-Type': 'text/plain;charset=utf-8'
-              },
-              body: JSON.stringify({
-                action: 'delete',
-                sheet: currentSheet.value,
-                id: id
-              })
-            });
-            setTimeout(fetchData, 1000);
-          } catch (e) {
-            alert('刪除失敗');
-            loading.value = false;
-          }
-        };
-
-        const formatDate = (str) => {
-          if (!str) return '-';
-          var d = new Date(str);
-          return isNaN(d.getTime()) ? str : d.toLocaleDateString('zh-TW');
-        };
-
-        onMounted(() => {
-          applyFontSize(fontSize.value);
-          updateStickyHeaderOffset();
-          window.addEventListener('resize', updateStickyHeaderOffset);
-          fetchData();
-        });
-
-        onUnmounted(() => {
-          window.removeEventListener('resize', updateStickyHeaderOffset);
-        });
-
-        return {
-          currentSheet,
-          issues,
-          dateFilterMode,
-          selectedWeek,
-          selectedMonth,
-          startDate,
-          endDate,
-          recordDate,
-          workStartTime,
-          workEndTime,
-          isSpecialHoliday,
-          isWarrantyOrProjectNoOT,
-          formatTimeEn,
-          onRecordDateChange,
-          recalcHoursFromTime,
-          sortOrder,
-          selectedCompanyFilter,
-          companyFilterOptions,
-          searchQuery,
-          parsedSearchTerms,
-          statusFilter,
-          fontSize,
-          columns,
-          showModal,
-          isEdit,
-          loading,
-          submitting,
-          showReviewModal,
-          reviewItem,
-          currentReviewIndex,
-          openReviewModal,
-          navigateReview,
-          editFromReview,
-          popoutReviewWindow,
-          aiLoading,
-          aiResult,
-          showAIModal,
-          aiSearchModel,
-          aiSearchQuery,
-          aiStandaloneLoading,
-          aiStandaloneResult,
-          form,
-          selectedCategories,
-          selectedCompanyGroup,
-          allCompanyNames,
-          currentFabList,
-          availableToolsForFab,
-          selectedToolKey,
-          manualToolInput,
-          onCompanyGroupChange,
-          selectFab,
-          onCompanyInputManual,
-          onSelectToolFromDropdown,
-          getVal,
-          getCategories,
-          renderMarkdownTable,
-          popoutAIWindow,
-          calculatedOnsiteHours,
-          calculatedOTHours,
-          calculatedTotalHours,
-          timeFilteredIssues,
-          filteredIssues,
-          dashboardStats,
-          hoursSummary,
-          toggleSortOrder,
-          startResize,
-          resetColumnWidths,
-          changeFontSize,
-          switchSheet,
-          fetchData,
-          askAIHistory,
-          openAIQueryModal,
-          runStandaloneAIQuery,
-          openModal,
-          saveData,
-          deleteItem,
-          formatDate
-        };
-      }
-    }).mount('#app');
-  </script>
-</body>
-</html>

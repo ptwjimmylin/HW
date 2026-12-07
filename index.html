@@ -760,14 +760,13 @@
           </div>
         </div>
 
-        <!-- 上下班時間自動試算工時區塊 -->
+        <!-- 上下班時間自動試算工時區塊（以 30 分鐘 / 0.5h 為單位四捨五入計算） -->
         <div class="bg-indigo-50/70 border border-indigo-200 p-3 sm:p-4 rounded-2xl space-y-2.5">
           <div class="text-xs font-extrabold text-indigo-955 flex flex-col sm:flex-row justify-between gap-1">
-            <span>⏱️ Fab Service 上下班時間自動算工時</span>
+            <span>⏱️ Fab Service 上下班時間自動算工時（以 30 分鐘為單位進位）</span>
             <span class="text-[10px] sm:text-[11px] font-normal text-indigo-700">正常班: 09:00~18:00 ｜ 早於 09:00 / 晚於 18:00 / 假日颱風週末 OT (× 2)</span>
           </div>
 
-          <!-- 第一排：人數、上班時間 (+AM/PM英文提示)、下班時間 (+AM/PM英文提示)、假日勾選 -->
           <div class="grid grid-cols-1 sm:grid-cols-12 gap-2.5 items-end">
             <div class="sm:col-span-2">
               <label class="block text-[11px] font-bold text-slate-800 mb-0.5">人數 (Count)</label>
@@ -781,7 +780,7 @@
                   {{ formatTimeEn(workStartTime) }}
                 </span>
               </div>
-              <input type="time" v-model="workStartTime" @change="recalcHoursFromTime()" class="w-full bg-white border border-indigo-300 rounded-xl px-2.5 py-1.5 text-xs sm:text-sm font-bold text-indigo-950 focus:ring-2 focus:ring-indigo-500 focus:outline-none">
+              <input type="time" step="1800" v-model="workStartTime" @change="recalcHoursFromTime()" class="w-full bg-white border border-indigo-300 rounded-xl px-2.5 py-1.5 text-xs sm:text-sm font-bold text-indigo-950 focus:ring-2 focus:ring-indigo-500 focus:outline-none">
             </div>
 
             <div class="sm:col-span-3">
@@ -791,7 +790,7 @@
                   {{ formatTimeEn(workEndTime) }}
                 </span>
               </div>
-              <input type="time" v-model="workEndTime" @change="recalcHoursFromTime()" class="w-full bg-white border border-indigo-300 rounded-xl px-2.5 py-1.5 text-xs sm:text-sm font-bold text-indigo-950 focus:ring-2 focus:ring-indigo-500 focus:outline-none">
+              <input type="time" step="1800" v-model="workEndTime" @change="recalcHoursFromTime()" class="w-full bg-white border border-indigo-300 rounded-xl px-2.5 py-1.5 text-xs sm:text-sm font-bold text-indigo-950 focus:ring-2 focus:ring-indigo-500 focus:outline-none">
             </div>
 
             <div class="sm:col-span-4">
@@ -802,12 +801,10 @@
             </div>
           </div>
 
-          <!-- Warranty / Project 免計 OT 提示橫幅 -->
           <div v-if="isWarrantyOrProjectNoOT" class="bg-amber-50 border border-amber-300 text-amber-900 px-3 py-1.5 rounded-xl text-[11px] font-bold flex items-center gap-1.5">
             <span>ℹ️ 已勾選 Warranty / Project：依合約規定 OT 不計算（自動歸入免計合約工時，OT = 0h）。</span>
           </div>
 
-          <!-- 第二排：自動帶出的各類小時數（仍可手動微調） -->
           <div class="grid grid-cols-3 gap-2 sm:gap-3 pt-1 border-t border-indigo-200/70">
             <div>
               <label class="block text-[10.5px] font-bold text-indigo-950 mb-0.5">On-site 正常時數 (09~18計費)</label>
@@ -1190,14 +1187,12 @@
         const selectedToolKey = ref('');
         const manualToolInput = ref(false);
 
-        // 判斷是否勾選 Warranty 或 Project（且未勾選 On-site / Contract），此情況 OT 不計算
         const isWarrantyOrProjectNoOT = computed(() => {
           const hasWP = selectedCategories.value.includes('Warranty') || selectedCategories.value.includes('Project');
           const hasOnsiteOrContract = selectedCategories.value.includes('On-site') || selectedCategories.value.includes('Contract');
           return hasWP && !hasOnsiteOrContract;
         });
 
-        // 將 24 小時制 "HH:MM" 轉換為英文 AM / PM 格式（例如 10:00 -> 10:00 AM, 22:00 -> 10:00 PM (22:00)）
         const formatTimeEn = (timeStr) => {
           if (!timeStr) return '';
           const parts = timeStr.split(':');
@@ -1339,9 +1334,8 @@
           recalcHoursFromTime();
         };
 
-        // 依上下班時間與合約類別自動計算工時（選 Warranty 或 Project 時，OT 不計算）
+        // 以 30 分鐘（0.5 小時）為單位四捨五入計算工時（選 Warranty 或 Project 時，OT 不計算）
         const recalcHoursFromTime = () => {
-          // 若未填寫上下班時間，但切換為 Warranty / Project，仍立即將 OT 歸零
           if (!workStartTime.value || !workEndTime.value) {
             if (isWarrantyOrProjectNoOT.value) {
               form.value.otHours = 0;
@@ -1361,12 +1355,12 @@
           }
 
           const totalMinutes = endMin - startMin;
-          const roundHalf = (mins) => Math.round((mins / 60) * 100) / 100;
+          // 每 30 分鐘為一個單位（Math.round(mins / 30) * 0.5）
+          const roundTo30Mins = (mins) => Math.round(mins / 30) * 0.5;
 
-          // 如果選 Warranty 或 Project（且非 On-site / Contract），OT 一律不計算，總時數歸入免計合約工時
           if (isWarrantyOrProjectNoOT.value) {
             form.value.onsiteHours = 0;
-            form.value.contractHours = roundHalf(totalMinutes);
+            form.value.contractHours = roundTo30Mins(totalMinutes);
             form.value.otHours = 0;
             return;
           }
@@ -1386,8 +1380,8 @@
             otMins = Math.max(0, totalMinutes - regularMins);
           }
 
-          const regHrs = roundHalf(regularMins);
-          const otHrs = roundHalf(otMins);
+          const regHrs = roundTo30Mins(regularMins);
+          const otHrs = roundTo30Mins(otMins);
 
           const isOnsite = selectedCategories.value.includes('On-site');
           if (isOnsite) {
@@ -1723,17 +1717,17 @@
         const calculatedOnsiteHours = computed(() => {
           var count = Number(form.value.engineersCount || 0);
           var hrs = Number(form.value.onsiteHours || 0);
-          return Math.round(count * hrs * 100) / 100;
+          return Math.round(count * hrs * 2) / 2;
         });
 
         const calculatedOTHours = computed(() => {
           var count = Number(form.value.engineersCount || 0);
           var hrs = Number(form.value.otHours || 0);
-          return Math.round(count * hrs * 2 * 100) / 100;
+          return Math.round(count * hrs * 2 * 2) / 2;
         });
 
         const calculatedTotalHours = computed(() => {
-          return Math.round((calculatedOnsiteHours.value + calculatedOTHours.value) * 100) / 100;
+          return Math.round((calculatedOnsiteHours.value + calculatedOTHours.value) * 2) / 2;
         });
 
         const startResize = (e, index) => {
@@ -1979,12 +1973,12 @@
           });
 
           return {
-            onsiteCharged: Math.round(onsiteCharged * 100) / 100,
-            otCharged: Math.round(otCharged * 100) / 100,
-            totalCharged: Math.round(totalCharged * 100) / 100,
-            warrantyHrs: Math.round(warrantyHrs * 100) / 100,
-            projectHrs: Math.round(projectHrs * 100) / 100,
-            contractHrs: Math.round(contractHrs * 100) / 100
+            onsiteCharged: Math.round(onsiteCharged * 2) / 2,
+            otCharged: Math.round(otCharged * 2) / 2,
+            totalCharged: Math.round(totalCharged * 2) / 2,
+            warrantyHrs: Math.round(warrantyHrs * 2) / 2,
+            projectHrs: Math.round(projectHrs * 2) / 2,
+            contractHrs: Math.round(contractHrs * 2) / 2
           };
         });
 

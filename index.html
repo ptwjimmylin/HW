@@ -176,7 +176,7 @@
         </div>
       </div>
 
-      <!-- 期間工時總覽面板 -->
+      <!-- 期間工時總覽面板（會隨月份、公司、服務類別篩選即時統計） -->
       <div class="bg-white/95 backdrop-blur-sm p-2 sm:px-3 sm:py-2 rounded-xl border border-sky-300 shadow-sm flex flex-col md:flex-row items-start md:items-center justify-between gap-2 text-xs">
         <div class="flex items-center gap-1.5 flex-wrap">
           <span class="px-2 py-0.5 bg-sky-600 text-white font-bold rounded text-[10px] sm:text-[11px]">⏱️ 期間工時總覽</span>
@@ -184,7 +184,11 @@
             🏢 {{ selectedCompanyFilter.replace('GROUP:', '') }}
             <button @click="selectedCompanyFilter = 'ALL'" class="text-amber-700 hover:text-amber-950 ml-0.5">✕</button>
           </span>
-          <span v-else class="text-slate-500 text-[10px] sm:text-[11px]">統計當前查詢結果（全部公司）</span>
+          <span v-if="selectedCategoryFilter !== 'ALL'" class="px-2 py-0.5 bg-indigo-100 text-indigo-900 border border-indigo-300 font-extrabold rounded text-[10px] sm:text-[11px] flex items-center gap-1">
+            🏷️ {{ selectedCategoryFilter }}
+            <button @click="selectedCategoryFilter = 'ALL'" class="text-indigo-700 hover:text-indigo-950 ml-0.5">✕</button>
+          </span>
+          <span v-if="selectedCompanyFilter === 'ALL' && selectedCategoryFilter === 'ALL'" class="text-slate-500 text-[10px] sm:text-[11px]">統計當前查詢結果（全部公司與類別）</span>
         </div>
         <div class="flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px]">
           <div>On-site 計費: <span class="font-bold text-sky-900 font-mono">{{ hoursSummary.onsiteCharged }}h</span></div>
@@ -225,6 +229,20 @@
             </div>
           </div>
 
+          <!-- 服務類別下拉篩選器（On-site / Project / Warranty / Contract） -->
+          <div class="w-full sm:w-auto">
+            <select 
+              v-model="selectedCategoryFilter" 
+              :class="['w-full sm:w-auto rounded-lg px-2.5 py-1 text-xs font-bold border focus:outline-none cursor-pointer', selectedCategoryFilter !== 'ALL' ? 'bg-indigo-100 border-indigo-400 text-indigo-950' : 'bg-sky-50 border-sky-300 text-sky-950']">
+              <option value="ALL">🏷️ 全部服務類別 (All)</option>
+              <option value="On-site">On-site</option>
+              <option value="Project">Project</option>
+              <option value="Warranty">Warranty</option>
+              <option value="Contract">Contract</option>
+            </select>
+          </div>
+
+          <!-- 手機版快速公司下拉選單 -->
           <div class="block md:hidden w-full">
             <select v-model="selectedCompanyFilter" class="w-full bg-sky-50 border border-sky-300 rounded-lg px-2 py-1 text-xs font-bold text-sky-950 focus:outline-none">
               <option value="ALL">🏢 全部公司 (All Companies)</option>
@@ -237,11 +255,11 @@
             </select>
           </div>
 
-          <div class="relative flex-1 sm:w-64">
+          <div class="relative flex-1 sm:w-56">
             <input 
               type="text" 
               v-model="searchQuery" 
-              placeholder="多條件搜尋: UMC + image + 5P..." 
+              placeholder="搜尋 Tool / SR No. / 機況..." 
               title="支援多條件交集搜尋，請用 + 或空白分隔關鍵字（例如: UMC + image + 5P）"
               class="w-full bg-white border border-sky-200 rounded-lg pl-7 pr-6 py-1 text-xs font-medium focus:outline-none focus:ring-1 focus:ring-sky-500 shadow-inner">
             <svg class="w-3.5 h-3.5 text-slate-400 absolute left-2 top-2" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"></path></svg>
@@ -299,6 +317,7 @@
             <div>
               <div class="font-black text-sky-900 font-mono text-base leading-tight">{{ item['Tool ID'] || '-' }}</div>
               <div class="text-[11px] text-slate-500">{{ item.Company || '-' }} · {{ item['Model Type'] || '-' }}</div>
+              <div v-if="getVal(item, 'SR No.', '')" class="text-[10.5px] font-mono font-bold text-indigo-700 mt-0.5">SR: {{ getVal(item, 'SR No.', '') }}</div>
             </div>
           </div>
 
@@ -386,8 +405,31 @@
                 :class="['relative py-2 px-2 border-r border-sky-100 select-none align-middle', col.key === 'Timestamp' ? 'cursor-pointer hover:bg-sky-100 transition' : '', col.key === 'Status' ? 'text-center' : '']"
                 @click="col.key === 'Timestamp' ? toggleSortOrder() : null">
                 
+                <!-- SERVICE & HOURS 欄位：標題 + 服務類別下拉篩選器 -->
+                <div v-if="col.key === 'ServiceType'" class="space-y-1" @click.stop>
+                  <div class="flex items-center justify-between gap-1 overflow-hidden text-ellipsis whitespace-nowrap">
+                    <span>{{ col.label }}</span>
+                    <button 
+                      v-if="selectedCategoryFilter !== 'ALL'" 
+                      @click="selectedCategoryFilter = 'ALL'" 
+                      title="清除服務類別篩選"
+                      class="text-[10px] text-rose-600 hover:text-rose-800 font-black px-1 rounded bg-rose-50 border border-rose-200">
+                      ✕
+                    </button>
+                  </div>
+                  <select 
+                    v-model="selectedCategoryFilter" 
+                    :class="['w-full rounded px-1.5 py-0.5 text-[11px] font-bold border focus:outline-none cursor-pointer normal-case tracking-normal', selectedCategoryFilter !== 'ALL' ? 'bg-indigo-100 border-indigo-400 text-indigo-950' : 'bg-white border-sky-300 text-sky-900']">
+                    <option value="ALL">全部類別 (All)</option>
+                    <option value="On-site">On-site</option>
+                    <option value="Project">Project</option>
+                    <option value="Warranty">Warranty</option>
+                    <option value="Contract">Contract</option>
+                  </select>
+                </div>
+
                 <!-- COMPANY / MODEL 欄位：下拉選單 + 一鍵整合歷史廠別按鈕 -->
-                <div v-if="col.key === 'Company'" class="space-y-1" @click.stop>
+                <div v-else-if="col.key === 'Company'" class="space-y-1" @click.stop>
                   <div class="flex items-center justify-between gap-1 overflow-hidden text-ellipsis whitespace-nowrap">
                     <span>{{ col.label }}</span>
                     <div class="flex items-center gap-1">
@@ -454,8 +496,12 @@
                 </div>
               </td>
 
+              <!-- TIMESTAMP + SR No. -->
               <td class="py-2 px-2 overflow-hidden">
                 <div class="text-[11px] text-slate-700 font-mono font-bold">{{ formatDate(item.Timestamp) }}</div>
+                <div v-if="getVal(item, 'SR No.', '')" class="mt-1 px-1.5 py-0.5 bg-indigo-50 text-indigo-800 border border-indigo-200 rounded font-mono font-bold text-[10px] break-all" :title="'SR No.: ' + getVal(item, 'SR No.', '')">
+                  SR: {{ getVal(item, 'SR No.', '') }}
+                </div>
               </td>
 
               <td class="py-2 px-2 overflow-hidden leading-tight">
@@ -561,6 +607,9 @@
                 <span class="text-slate-400">|</span>
                 <span class="text-base sm:text-lg font-extrabold text-white">{{ reviewItem.Company || '-' }}</span>
                 <span class="px-2 py-0.5 bg-white/10 text-sky-200 rounded-md text-xs font-bold">{{ reviewItem['Model Type'] || '-' }}</span>
+                <span v-if="getVal(reviewItem, 'SR No.', '')" class="px-2 py-0.5 bg-indigo-500/40 text-indigo-100 border border-indigo-400/50 rounded-md text-xs font-mono font-bold">
+                  SR No.: {{ getVal(reviewItem, 'SR No.', '') }}
+                </span>
               </div>
               <div class="text-xs text-slate-300 mt-0.5 flex flex-wrap items-center gap-3">
                 <span>📅 日期：<strong class="text-white font-mono">{{ formatDate(reviewItem.Timestamp) }}</strong></span>
@@ -614,15 +663,19 @@
             </div>
 
             <div class="bg-white p-3.5 rounded-2xl border border-sky-200 shadow-sm flex flex-col justify-center">
-              <div class="text-[11px] font-bold text-slate-500 mb-1">🔩 更換零件資訊 (Replaced Parts)</div>
-              <div class="grid grid-cols-2 gap-2 text-xs">
-                <div class="bg-slate-50 p-2 rounded-xl border border-slate-200/80">
-                  <span class="text-slate-400 text-[10px] block">零件類別 (Category)</span>
-                  <strong class="text-slate-900 text-sm">{{ reviewItem['Replace Parts Category'] || '無 (None)' }}</strong>
+              <div class="text-[11px] font-bold text-slate-500 mb-1">🔩 更換零件與服務單號 (Parts & SR No.)</div>
+              <div class="grid grid-cols-3 gap-2 text-xs">
+                <div class="bg-indigo-50/70 p-2 rounded-xl border border-indigo-200/80">
+                  <span class="text-indigo-500 text-[10px] block font-bold">SR No.</span>
+                  <strong class="text-indigo-950 font-mono text-sm">{{ getVal(reviewItem, 'SR No.', '無') }}</strong>
                 </div>
                 <div class="bg-slate-50 p-2 rounded-xl border border-slate-200/80">
-                  <span class="text-slate-400 text-[10px] block">零件料號 (Part Number)</span>
-                  <strong class="text-sky-900 font-mono text-sm">{{ reviewItem['Replace Parts PN'] || '無 (None)' }}</strong>
+                  <span class="text-slate-400 text-[10px] block">零件類別 (Category)</span>
+                  <strong class="text-slate-900 text-sm">{{ reviewItem['Replace Parts Category'] || '無' }}</strong>
+                </div>
+                <div class="bg-slate-50 p-2 rounded-xl border border-slate-200/80">
+                  <span class="text-slate-400 text-[10px] block">零件料號 (PN)</span>
+                  <strong class="text-sky-900 font-mono text-sm">{{ reviewItem['Replace Parts PN'] || '無' }}</strong>
                 </div>
               </div>
             </div>
@@ -749,13 +802,19 @@
           <button @click="showModal = false" class="text-slate-400 hover:text-slate-700 text-lg font-bold p-1">✕</button>
         </div>
         
-        <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
-          <div class="bg-sky-50/70 border border-sky-200 p-2.5 sm:p-3 rounded-2xl">
-            <label class="block text-xs font-bold text-sky-950 mb-1">📅 選擇機況紀錄日期 (Record Date)</label>
+        <!-- 第一區塊：機況紀錄日期 + SR No. 手動輸入 + 服務合約類別 -->
+        <div class="grid grid-cols-1 md:grid-cols-12 gap-3">
+          <div class="md:col-span-3 bg-sky-50/70 border border-sky-200 p-2.5 sm:p-3 rounded-2xl">
+            <label class="block text-xs font-bold text-sky-950 mb-1">📅 紀錄日期 (Date)</label>
             <input type="date" v-model="recordDate" @change="onRecordDateChange()" class="w-full bg-white border border-sky-300 rounded-xl px-3 py-1.5 text-xs sm:text-sm font-bold text-slate-800 focus:ring-2 focus:ring-sky-500 focus:outline-none">
           </div>
 
-          <div class="bg-slate-50 border border-slate-200 p-2.5 sm:p-3 rounded-2xl space-y-1">
+          <div class="md:col-span-4 bg-indigo-50/70 border border-indigo-200 p-2.5 sm:p-3 rounded-2xl">
+            <label class="block text-xs font-bold text-indigo-950 mb-1">🧾 SR No. (Service Report Number)</label>
+            <input type="text" v-model="form['SR No.']" placeholder="手動輸入 SR 單號 (選填)" class="w-full bg-white border border-indigo-300 rounded-xl px-3 py-1.5 text-xs sm:text-sm font-mono font-bold text-indigo-950 focus:ring-2 focus:ring-indigo-500 focus:outline-none">
+          </div>
+
+          <div class="md:col-span-5 bg-slate-50 border border-slate-200 p-2.5 sm:p-3 rounded-2xl space-y-1">
             <div class="flex justify-between items-center">
               <label class="block text-xs font-bold text-slate-800">服務合約類別 (Service Category)</label>
               <span class="text-[10px] font-semibold text-amber-700 bg-amber-50 px-1.5 py-0.2 rounded border border-amber-200">
@@ -771,7 +830,7 @@
           </div>
         </div>
 
-        <!-- 上下班時間自動試算工時區塊（純 30 分鐘刻度下拉選單，絕無 08 分等零碎分鐘） -->
+        <!-- 上下班時間自動試算工時區塊 -->
         <div class="bg-indigo-50/70 border border-indigo-200 p-3 sm:p-4 rounded-2xl space-y-2.5">
           <div class="text-xs font-extrabold text-indigo-955 flex flex-col sm:flex-row justify-between gap-1">
             <span>⏱️ Fab Service 上下班時間自動算工時（30 分鐘刻度）</span>
@@ -784,7 +843,6 @@
               <input type="number" min="1" step="1" v-model.number="form.engineersCount" class="w-full bg-white border border-slate-300 rounded-xl px-2.5 py-1.5 text-xs sm:text-sm font-bold focus:outline-none">
             </div>
 
-            <!-- 🟢 上班時間（純 30 分鐘下拉選單 + 英文 AM/PM） -->
             <div class="sm:col-span-3">
               <div class="flex justify-between items-center mb-0.5">
                 <label class="block text-[11px] font-bold text-indigo-950">🟢 上班 (Start)</label>
@@ -800,7 +858,6 @@
               </select>
             </div>
 
-            <!-- 🔴 下班時間（純 30 分鐘下拉選單 + 英文 AM/PM） -->
             <div class="sm:col-span-3">
               <div class="flex justify-between items-center mb-0.5">
                 <label class="block text-[11px] font-bold text-indigo-950">🔴 下班 (End)</label>
@@ -1004,11 +1061,11 @@
 
     const DEFAULT_COLUMNS = [
       { key: 'Status', label: 'Status', width: 4 },
-      { key: 'Timestamp', label: 'Timestamp', width: 7 },
+      { key: 'Timestamp', label: 'Timestamp / SR', width: 7.5 },
       { key: 'ServiceType', label: 'Service & Hours', width: 12 },
       { key: 'Company', label: 'Company / Model', width: 10 },
       { key: 'ToolID', label: 'Tool ID / Owner', width: 7.5 },
-      { key: 'IssueDescription', label: 'Issue Description', width: 16.5 },
+      { key: 'IssueDescription', label: 'Issue Description', width: 16 },
       { key: 'ActionsDone', label: 'Actions Done', width: 19 },
       { key: 'PlanToDo', label: 'Plan to Do', width: 9 },
       { key: 'RemainIssue', label: 'Remain Issue', width: 9 },
@@ -1161,7 +1218,6 @@
       ]
     };
 
-    // 統一廠別名稱格式（例如 TsmcFab3 / TSMC F3 -> TSMC 3, TSMC F3E / TSMC FAB3E -> TSMC 3E）
     const normalizeCompanyName = (rawName) => {
       const str = String(rawName || '').trim();
       if (!str) return '';
@@ -1206,6 +1262,7 @@
         const sortOrder = ref('desc');
 
         const selectedCompanyFilter = ref('ALL');
+        const selectedCategoryFilter = ref('ALL');
         const searchQuery = ref('');
         const statusFilter = ref('ALL');
         const normalizingCompanies = ref(false);
@@ -1232,7 +1289,6 @@
         const selectedToolKey = ref('');
         const manualToolInput = ref(false);
 
-        // 產生純 30 分鐘刻度的 48 個時間選項（00:00 ~ 23:30，絕不出現 08 分等其他分鐘數）
         const halfHourTimeSlots = computed(() => {
           const slots = [];
           for (let h = 0; h < 24; h++) {
@@ -1455,7 +1511,6 @@
           form.value.otHours = otHrs;
         };
 
-        // 一鍵整合試算表裡所有舊廠別（10月、11月及全部歷史紀錄寫回 Google Sheet）
         const normalizeAllSheetCompanies = async () => {
           if (!confirm('確定要一鍵整合試算表（Hitachi 與 SEZ_SpinTec）中的所有歷史廠別名稱嗎？\n\n例如：\n• TsmcFab3 / TSMC F3 / TSMC FAB3 → TSMC 3\n• TSMC F3E / TSMC FAB3E → TSMC 3E\n• UMC F8F → UMC 8F')) {
             return;
@@ -1499,7 +1554,7 @@
         const aiStandaloneLoading = ref(false);
         const aiStandaloneResult = ref('');
 
-        const CACHE_VERSION = 'ptw_columns_percent_v22';
+        const CACHE_VERSION = 'ptw_columns_percent_v23';
         const loadSavedColumns = () => {
           try {
             const saved = localStorage.getItem(CACHE_VERSION);
@@ -1533,6 +1588,7 @@
         const form = ref({
           ID: '',
           Timestamp: '',
+          'SR No.': '',
           Company: '',
           'Model Type': '',
           'Tool ID': '',
@@ -1731,6 +1787,9 @@
               ? '<span style="background:#f59e0b;color:#0f172a;padding:4px 10px;border-radius:999px;font-weight:800;font-size:12px;">● 關注 (Plan to Do)</span>'
               : '<span style="background:#10b981;color:#0f172a;padding:4px 10px;border-radius:999px;font-weight:800;font-size:12px;">✓ 已結案 (Closed)</span>';
 
+          const srText = getVal(item, 'SR No.', '');
+          const srBadge = srText ? `<span style="background:rgba(99,102,241,0.3);color:#e0e7ff;padding:2px 8px;border-radius:6px;font-family:monospace;font-size:12px;margin-left:8px;">SR: ${esc(srText)}</span>` : '';
+
           const popup = window.open('', 'PTW_Case_Review_Window', 'width=1100,height=820,resizable=yes,scrollbars=yes');
           if (!popup) {
             alert('瀏覽器封鎖了彈出視窗，請在網址列右側允許彈出式視窗後再試！');
@@ -1761,7 +1820,7 @@
   <div class="top">
     <div>
       ${statusBadge}
-      <h1>${esc(item['Tool ID'] || '-')} ｜ ${esc(item.Company || '-')} (${esc(item['Model Type'] || '-')})</h1>
+      <h1>${esc(item['Tool ID'] || '-')} ｜ ${esc(item.Company || '-')} (${esc(item['Model Type'] || '-')})${srBadge}</h1>
       <div class="meta">📅 日期：<strong>${esc(formatDate(item.Timestamp))}</strong> ｜ 👷 負責工程師：<strong>${esc(item.Owner || '-')}</strong> ｜ 🗂️ 產品別：<strong>${esc(currentSheet.value)}</strong></div>
     </div>
     <div style="text-align:right;background:rgba(255,255,255,0.1);padding:10px 16px;border-radius:12px;">
@@ -1867,7 +1926,6 @@
             var res = await fetch(`${API_URL}?action=read&sheet=${currentSheet.value}&_t=${Date.now()}`);
             var data = await res.json();
             if (Array.isArray(data)) {
-              // 讀取時即時套用廠別標準化（例如 TsmcFab3 / TSMC F3 -> TSMC 3），確保統計合併
               issues.value = data.map(row => ({
                 ...row,
                 Company: normalizeCompanyName(row.Company)
@@ -1887,6 +1945,7 @@
           currentSheet.value = sheetName;
           statusFilter.value = 'ALL';
           selectedCompanyFilter.value = 'ALL';
+          selectedCategoryFilter.value = 'ALL';
           fetchData();
         };
 
@@ -1949,21 +2008,33 @@
           };
         });
 
-        const companyFilteredIssues = computed(() => {
-          const list = timeFilteredIssues.value;
-          if (!selectedCompanyFilter.value || selectedCompanyFilter.value === 'ALL') {
-            return list;
+        // 依公司與服務合約類別（On-site / Project / Warranty / Contract）交集過濾
+        const companyAndCategoryFilteredIssues = computed(() => {
+          let list = timeFilteredIssues.value;
+
+          if (selectedCompanyFilter.value && selectedCompanyFilter.value !== 'ALL') {
+            if (selectedCompanyFilter.value.startsWith('GROUP:')) {
+              const grp = selectedCompanyFilter.value.replace('GROUP:', '').toUpperCase();
+              list = list.filter(i => String(i.Company || '').trim().toUpperCase().startsWith(grp));
+            } else {
+              const target = selectedCompanyFilter.value.toLowerCase();
+              list = list.filter(i => String(i.Company || '').trim().toLowerCase() === target);
+            }
           }
-          if (selectedCompanyFilter.value.startsWith('GROUP:')) {
-            const grp = selectedCompanyFilter.value.replace('GROUP:', '').toUpperCase();
-            return list.filter(i => String(i.Company || '').trim().toUpperCase().startsWith(grp));
+
+          if (selectedCategoryFilter.value && selectedCategoryFilter.value !== 'ALL') {
+            const targetCat = selectedCategoryFilter.value.toLowerCase();
+            list = list.filter(i => {
+              const cats = getCategories(getVal(i, 'Service Category', '')).map(c => c.toLowerCase());
+              return cats.includes(targetCat);
+            });
           }
-          const target = selectedCompanyFilter.value.toLowerCase();
-          return list.filter(i => String(i.Company || '').trim().toLowerCase() === target);
+
+          return list;
         });
 
         const filteredIssues = computed(() => {
-          var list = [...companyFilteredIssues.value];
+          var list = [...companyAndCategoryFilteredIssues.value];
 
           if (statusFilter.value === 'PLAN') {
             list = list.filter(i => i['Plan to Do'] && String(i['Plan to Do']).trim() !== '');
@@ -1981,6 +2052,7 @@
             list = list.filter(i => {
               const searchableBlob = [
                 i['Tool ID'],
+                getVal(i, 'SR No.', ''),
                 i.Company,
                 i['Model Type'],
                 i.Owner,
@@ -2032,7 +2104,7 @@
         };
 
         const dashboardStats = computed(() => {
-          var list = companyFilteredIssues.value;
+          var list = companyAndCategoryFilteredIssues.value;
           return {
             total: list.length,
             hasPlan: list.filter(i => i['Plan to Do'] && String(i['Plan to Do']).trim() !== '').length,
@@ -2166,6 +2238,7 @@
             form.value = {
               ID: item.ID || '',
               Timestamp: item.Timestamp || '',
+              'SR No.': getVal(item, 'SR No.', ''),
               Company: normComp,
               'Model Type': item['Model Type'] || '',
               'Tool ID': item['Tool ID'] || '',
@@ -2204,6 +2277,7 @@
             form.value = {
               ID: '',
               Timestamp: '',
+              'SR No.': '',
               Company: '',
               'Model Type': '',
               'Tool ID': '',
@@ -2246,6 +2320,7 @@
           var payload = {
             ID: form.value.ID,
             Timestamp: form.value.Timestamp,
+            "SR No.": String(form.value['SR No.'] || '').trim(),
             Company: finalCompany,
             "Model Type": form.value['Model Type'],
             "Tool ID": form.value['Tool ID'],
@@ -2348,6 +2423,7 @@
           normalizingCompanies,
           sortOrder,
           selectedCompanyFilter,
+          selectedCategoryFilter,
           companyFilterOptions,
           searchQuery,
           parsedSearchTerms,

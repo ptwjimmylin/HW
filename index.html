@@ -70,8 +70,6 @@
       overflow: auto;
       min-width: 340px;
       min-height: 420px;
-      max-width: 98vw;
-      max-height: 96vh;
     }
     .ai-markdown-body table {
       width: 100%;
@@ -126,7 +124,7 @@
           </div>
           <div>
             <h1 class="text-base sm:text-lg font-extrabold text-slate-900 tracking-tight leading-tight">PTW Service Review</h1>
-            <p class="text-[10px] sm:text-[11px] text-slate-500 font-medium">週會機況審查與智能追蹤系統（點選機台編號可開啟同機台集中審查視窗）</p>
+            <p class="text-[10px] sm:text-[11px] text-slate-500 font-medium">週會機況審查與智能追蹤系統（預設最早日期排最上，點擊案子或同機台開啟最大化審查視窗）</p>
           </div>
         </div>
         
@@ -285,8 +283,12 @@
             </span>
           </div>
 
-          <button @click="toggleSortOrder()" class="flex items-center gap-1 font-bold px-2 py-1 rounded-lg border shadow-sm bg-white border-sky-300 text-sky-800 hover:bg-sky-50 text-[11px]">
-            <span>{{ sortOrder === 'desc' ? '最新↓' : '最舊↑' }}</span>
+          <!-- 日期排序按鈕：預設最早排最上 (asc)，可隨時切換最早/最晚 -->
+          <button 
+            @click="toggleSortOrder()" 
+            title="切換日期排序：最早日期排最上面 / 最晚日期排最上面"
+            :class="['flex items-center gap-1 font-bold px-2.5 py-1 rounded-lg border shadow-sm text-[11px] transition', sortOrder === 'asc' ? 'bg-sky-600 border-sky-700 text-white' : 'bg-white border-sky-300 text-sky-800 hover:bg-sky-50']">
+            <span>{{ sortOrder === 'asc' ? '📅 最早排最上 ↑' : '📅 最晚排最上 ↓' }}</span>
           </button>
 
           <div class="flex items-center gap-0.5 bg-sky-100/80 p-0.5 rounded-lg border border-sky-200">
@@ -496,7 +498,7 @@
                   <select 
                     v-model="quickToolPicker" 
                     @change="onPickToolForReview()"
-                    title="選擇任一台機台，立即彈出該機台所有歷史機況集中審查視窗"
+                    title="選擇任一台機台，立即彈出該機台所有歷史機況最大化集中審查視窗"
                     class="w-full rounded px-1.5 py-0.5 text-[11px] font-bold border bg-emerald-50 border-emerald-300 text-emerald-950 focus:outline-none cursor-pointer normal-case tracking-normal">
                     <option value="">🖥️ 選機台同機 Review...</option>
                     <option v-for="t in toolFilterOptions" :key="'th-tool-' + t.toolId" :value="t.toolId">
@@ -505,9 +507,19 @@
                   </select>
                 </div>
 
+                <!-- TIMESTAMP 欄位：點擊切換最早/最晚排序 -->
+                <div v-else-if="col.key === 'Timestamp'" class="space-y-1">
+                  <div class="flex items-center gap-1 overflow-hidden text-ellipsis whitespace-nowrap">
+                    <span>{{ col.label }}</span>
+                    <span class="text-sky-600 font-black">{{ sortOrder === 'asc' ? '↑' : '↓' }}</span>
+                  </div>
+                  <div class="text-[10px] font-extrabold text-sky-800 bg-sky-100/80 border border-sky-200 rounded px-1.5 py-0.2 text-center normal-case">
+                    {{ sortOrder === 'asc' ? '最早排最上' : '最晚排最上' }}
+                  </div>
+                </div>
+
                 <div v-else class="flex items-center gap-1 overflow-hidden text-ellipsis whitespace-nowrap" :class="col.key === 'Status' ? 'justify-center' : ''">
                   <span>{{ col.label }}</span>
-                  <span v-if="col.key === 'Timestamp'" class="text-sky-600 font-black">{{ sortOrder === 'desc' ? '↓' : '↑' }}</span>
                 </div>
 
                 <div class="resizer" @mousedown.stop="startResize($event, index)"></div>
@@ -520,7 +532,7 @@
               v-for="item in filteredIssues" 
               :key="item.ID" 
               @click="openReviewModal(item)"
-              title="點擊開啟此筆案件審查視窗"
+              title="點擊開啟最大化案件審查視窗"
               class="hover:bg-sky-100/60 transition-colors duration-150 align-top cursor-pointer">
               
               <td class="py-2.5 px-2 text-center whitespace-nowrap overflow-hidden">
@@ -564,7 +576,6 @@
                 <div class="text-[10.5px] text-slate-500 break-words">{{ item['Model Type'] || '-' }}</div>
               </td>
 
-              <!-- TOOL ID / OWNER：點擊「📋 同機台」可直接彈出該機台全部機況審查視窗 -->
               <td class="py-2 px-2 overflow-hidden">
                 <div class="flex items-center justify-between gap-1">
                   <span class="font-extrabold text-sky-900 font-mono break-all">{{ item['Tool ID'] || '-' }}</span>
@@ -572,7 +583,7 @@
                     v-if="item['Tool ID']"
                     type="button"
                     @click.stop="openToolHistoryModal(item['Tool ID'])"
-                    title="開啟同一台機台所有歷史機況集中 Review 視窗"
+                    title="開啟同一台機台所有歷史機況最大化集中 Review 視窗"
                     class="flex-shrink-0 px-1.5 py-0.5 bg-emerald-100 hover:bg-emerald-200 text-emerald-900 border border-emerald-300 rounded text-[9.5px] font-extrabold transition">
                     📋同機台
                   </button>
@@ -634,12 +645,12 @@
       </div>
     </div>
 
-    <!-- 同一台機台所有機況集中 Review 視窗 (Same-Tool Timeline Review Modal) -->
-    <div v-if="showToolHistoryModal && activeToolHistoryId" @click.self="closeToolHistoryModal()" class="fixed inset-0 bg-slate-900/70 backdrop-blur-sm flex items-end sm:items-center justify-center p-0 sm:p-4 z-50">
-      <div class="resizable-ai-dialog bg-white rounded-t-3xl sm:rounded-3xl w-full sm:w-[95vw] max-w-7xl h-[92vh] flex flex-col shadow-2xl border border-emerald-300 overflow-hidden">
+    <!-- 同一台機台所有機況集中 Review 視窗（預設最大化 100vw x 100vh，支援最早/最晚日期排序切換） -->
+    <div v-if="showToolHistoryModal && activeToolHistoryId" @click.self="closeToolHistoryModal()" :class="['fixed inset-0 bg-slate-900/75 backdrop-blur-sm flex items-center justify-center z-50', isModalMaximized ? 'p-0' : 'p-2 sm:p-4']">
+      <div :class="['bg-white flex flex-col shadow-2xl border border-emerald-300 overflow-hidden transition-all duration-150', isModalMaximized ? 'w-screen h-screen rounded-none' : 'resizable-ai-dialog w-[94vw] h-[90vh] rounded-3xl']">
         
         <!-- 頂部標題列 -->
-        <div class="bg-gradient-to-r from-emerald-950 via-teal-900 to-slate-900 text-white px-5 py-4 flex flex-wrap justify-between items-center gap-3 flex-shrink-0">
+        <div class="bg-gradient-to-r from-emerald-950 via-teal-900 to-slate-900 text-white px-5 py-3.5 flex flex-wrap justify-between items-center gap-3 flex-shrink-0">
           <div>
             <div class="flex items-center gap-2.5 flex-wrap">
               <span class="px-2.5 py-0.5 bg-emerald-500 text-slate-950 font-black text-xs rounded-lg">🖥️ 同機台集中 Review</span>
@@ -651,7 +662,6 @@
             <div class="text-xs text-emerald-100/80 mt-1 flex flex-wrap items-center gap-3">
               <span>📊 顯示筆數：<strong class="text-white">{{ toolHistoryRecords.length }} 筆</strong>（全歷史共 {{ toolAllHistoryCount }} 筆）</span>
               <span>⏱️ 累計總計費工時：<strong class="text-amber-300 font-mono">{{ toolHistoryTotalHours }} hrs</strong></span>
-              <span class="text-[11px] text-emerald-200/70">右下角可拖曳調整視窗大小</span>
             </div>
           </div>
 
@@ -672,15 +682,31 @@
               </button>
             </div>
 
+            <!-- 同機台日期排序切換：預設最早發生排最上 (asc) -->
+            <button 
+              type="button"
+              @click="toolHistorySortOrder = toolHistorySortOrder === 'asc' ? 'desc' : 'asc'"
+              class="px-3 py-1.5 bg-amber-400 hover:bg-amber-300 text-slate-950 rounded-xl text-xs font-extrabold flex items-center gap-1 transition shadow">
+              <span>{{ toolHistorySortOrder === 'asc' ? '📅 最早日期排最上 ↑' : '📅 最晚日期排最上 ↓' }}</span>
+            </button>
+
+            <!-- 最大化 / 還原切換 -->
+            <button 
+              type="button"
+              @click="isModalMaximized = !isModalMaximized"
+              class="px-3 py-1.5 bg-white/10 hover:bg-white/20 text-white border border-white/20 rounded-xl text-xs font-bold transition">
+              <span>{{ isModalMaximized ? '🗗 還原視窗' : '🗖 最大化' }}</span>
+            </button>
+
             <button 
               type="button" 
               @click="popoutToolHistoryWindow()" 
               class="px-3 py-1.5 bg-white/10 hover:bg-white/20 text-emerald-200 border border-white/20 rounded-xl text-xs font-bold flex items-center gap-1 transition"
               title="彈出獨立瀏覽器視窗（可移至雙螢幕並自由調整大小）">
-              <span>↗ 獨立新視窗開啟</span>
+              <span>↗ 獨立新視窗</span>
             </button>
 
-            <button @click="closeToolHistoryModal()" class="text-slate-300 hover:text-white text-lg font-bold px-2 py-1 rounded-lg hover:bg-white/10">✕</button>
+            <button @click="closeToolHistoryModal()" class="text-slate-300 hover:text-white text-lg font-bold px-2.5 py-1 rounded-lg hover:bg-white/10">✕</button>
           </div>
         </div>
 
@@ -691,7 +717,6 @@
             :key="rec.ID" 
             class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
             
-            <!-- 單筆時間軸標頭 -->
             <div class="bg-slate-50 px-4 py-2.5 border-b border-slate-200 flex flex-wrap justify-between items-center gap-2">
               <div class="flex items-center gap-2 flex-wrap">
                 <span class="px-2 py-0.5 bg-slate-800 text-white font-mono font-bold text-xs rounded">#{{ idx + 1 }}</span>
@@ -731,7 +756,6 @@
               </div>
             </div>
 
-            <!-- 單筆完整內容（問題描述 + 處置步驟 + 後續/殘留/零件） -->
             <div class="p-4 space-y-3">
               <div class="grid grid-cols-1 lg:grid-cols-12 gap-3">
                 <div class="lg:col-span-5">
@@ -774,10 +798,9 @@
           </div>
         </div>
 
-        <!-- 底部關閉列 -->
         <div class="bg-white px-5 py-3 border-t border-slate-200 flex justify-between items-center flex-shrink-0">
           <div class="text-xs text-slate-500">
-            提示：可直接切換上方「全部歷史 / 僅當前月份」，或按「↗ 獨立新視窗開啟」移至另一螢幕對照。
+            目前排序：<strong>{{ toolHistorySortOrder === 'asc' ? '最早發生日期排最上面' : '最晚發生日期排最上面' }}</strong>
           </div>
           <button @click="closeToolHistoryModal()" class="px-5 py-1.5 bg-slate-900 hover:bg-slate-700 text-white font-bold rounded-xl text-xs">
             關閉視窗
@@ -787,11 +810,11 @@
       </div>
     </div>
 
-    <!-- 單筆案件完整審查視窗 (Case Review Modal) -->
-    <div v-if="showReviewModal && reviewItem" @click.self="showReviewModal = false" class="fixed inset-0 bg-slate-900/65 backdrop-blur-sm flex items-end sm:items-center justify-center p-0 sm:p-4 z-50">
-      <div class="resizable-ai-dialog bg-white rounded-t-3xl sm:rounded-3xl w-full sm:w-[92vw] max-w-6xl max-h-[94vh] flex flex-col shadow-2xl border border-sky-200 overflow-hidden">
+    <!-- 單筆案件完整審查視窗（預設最大化 100vw x 100vh） -->
+    <div v-if="showReviewModal && reviewItem" @click.self="showReviewModal = false" :class="['fixed inset-0 bg-slate-900/65 backdrop-blur-sm flex items-center justify-center z-50', isModalMaximized ? 'p-0' : 'p-2 sm:p-4']">
+      <div :class="['bg-white flex flex-col shadow-2xl border border-sky-200 overflow-hidden transition-all duration-150', isModalMaximized ? 'w-screen h-screen rounded-none' : 'resizable-ai-dialog w-[92vw] h-[90vh] rounded-3xl']">
         
-        <div class="bg-gradient-to-r from-slate-900 via-sky-950 to-slate-900 text-white px-5 py-4 flex flex-wrap justify-between items-center gap-3 flex-shrink-0">
+        <div class="bg-gradient-to-r from-slate-900 via-sky-950 to-slate-900 text-white px-5 py-3.5 flex flex-wrap justify-between items-center gap-3 flex-shrink-0">
           <div class="flex items-center gap-3">
             <span v-if="reviewItem['Remain Issue'] && String(reviewItem['Remain Issue']).trim() !== ''" class="px-2.5 py-1 bg-rose-600 text-white font-black text-xs rounded-full shadow flex items-center gap-1.5">
               <span class="w-2 h-2 rounded-full bg-white animate-ping"></span> 警示 (Remain Issue)
@@ -831,11 +854,17 @@
               <span>🖥️ 查看同機台所有紀錄</span>
             </button>
             <button 
+              type="button"
+              @click="isModalMaximized = !isModalMaximized"
+              class="px-3 py-1.5 bg-white/10 hover:bg-white/20 text-white border border-white/20 rounded-xl text-xs font-bold transition">
+              <span>{{ isModalMaximized ? '🗗 還原視窗' : '🗖 最大化' }}</span>
+            </button>
+            <button 
               type="button" 
               @click="popoutReviewWindow(reviewItem)" 
               class="px-3 py-1.5 bg-white/10 hover:bg-white/20 text-sky-200 border border-white/20 rounded-xl text-xs font-bold flex items-center gap-1 transition"
               title="彈出獨立瀏覽器視窗（可自由調整大小或移至雙螢幕）">
-              <span>↗ 獨立新視窗開啟</span>
+              <span>↗ 獨立新視窗</span>
             </button>
             <button 
               type="button" 
@@ -843,7 +872,7 @@
               class="px-3 py-1.5 bg-sky-600 hover:bg-sky-500 text-white rounded-xl text-xs font-bold flex items-center gap-1 transition shadow">
               <span>✏️ 編輯此案</span>
             </button>
-            <button @click="showReviewModal = false" class="text-slate-300 hover:text-white text-lg font-bold px-2 py-1 rounded-lg hover:bg-white/10">✕</button>
+            <button @click="showReviewModal = false" class="text-slate-300 hover:text-white text-lg font-bold px-2.5 py-1 rounded-lg hover:bg-white/10">✕</button>
           </div>
         </div>
 
@@ -950,17 +979,23 @@
       </div>
     </div>
 
-    <!-- 超大可拖曳調整大小 & 可獨立視窗彈出的 AI 歷史案例查詢彈窗 -->
-    <div v-if="showAIModal" class="fixed inset-0 bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-2 sm:p-4 z-50">
-      <div class="resizable-ai-dialog bg-white rounded-3xl w-[96vw] h-[90vh] p-5 sm:p-6 flex flex-col space-y-4 shadow-2xl border border-purple-200">
+    <!-- AI 歷史案例查詢彈窗（預設最大化 100vw x 100vh） -->
+    <div v-if="showAIModal" :class="['fixed inset-0 bg-slate-900/60 backdrop-blur-sm flex items-center justify-center z-50', isModalMaximized ? 'p-0' : 'p-2 sm:p-4']">
+      <div :class="['bg-white p-5 sm:p-6 flex flex-col space-y-4 shadow-2xl border border-purple-200 transition-all duration-150', isModalMaximized ? 'w-screen h-screen rounded-none' : 'resizable-ai-dialog w-[96vw] h-[90vh] rounded-3xl']">
         <div class="flex flex-wrap justify-between items-center gap-2 border-b border-purple-100 pb-3 flex-shrink-0">
           <div>
             <h3 class="text-lg sm:text-xl font-black text-purple-950 flex items-center gap-2">
               🤖 AI 歷史維修知識庫查詢（精選前 5 筆最相關案例）
             </h3>
-            <p class="text-xs text-slate-500 mt-0.5">右下角可自由拖曳調整視窗大小，或點擊右上角彈出獨立新視窗</p>
+            <p class="text-xs text-slate-500 mt-0.5">自動檢索 Hitachi 與 SEZ_SpinTec 所有歷史案子，以中英文表格呈現過去解法與料號</p>
           </div>
           <div class="flex items-center gap-2">
+            <button 
+              type="button"
+              @click="isModalMaximized = !isModalMaximized"
+              class="px-3 py-1.5 bg-slate-100 hover:bg-slate-200 text-slate-800 border border-slate-300 rounded-xl text-xs font-bold transition">
+              <span>{{ isModalMaximized ? '🗗 還原視窗' : '🗖 最大化' }}</span>
+            </button>
             <button 
               type="button" 
               @click="popoutAIWindow()" 
@@ -968,7 +1003,7 @@
               title="彈出獨立視窗（可移至雙螢幕並自由調整大小）">
               <span>↗ 獨立新視窗開啟</span>
             </button>
-            <button @click="showAIModal = false" class="text-slate-400 hover:text-slate-700 text-lg font-bold px-2 py-1 rounded-lg hover:bg-slate-100">✕</button>
+            <button @click="showAIModal = false" class="text-slate-400 hover:text-slate-700 text-lg font-bold px-2.5 py-1 rounded-lg hover:bg-slate-100">✕</button>
           </div>
         </div>
 
@@ -1465,7 +1500,8 @@
         const selectedMonth = ref(getLocalYearMonth());
         const startDate = ref('');
         const endDate = ref('');
-        const sortOrder = ref('desc');
+        // 預設日期排序改為 'asc'（最早發生日期排最上面）
+        const sortOrder = ref('asc');
 
         const selectedCompanyFilter = ref('ALL');
         const selectedCategoryFilter = ref('ALL');
@@ -1475,6 +1511,9 @@
         
         const savedFontSize = localStorage.getItem('ptw_font_size') || 'lg';
         const fontSize = ref(savedFontSize);
+
+        // 跳出視窗預設最大化
+        const isModalMaximized = ref(true);
 
         const showModal = ref(false);
         const isEdit = ref(false);
@@ -1490,10 +1529,11 @@
         const showReviewModal = ref(false);
         const reviewItem = ref(null);
 
-        // 同一台機台所有機況集中 Review 視窗狀態
+        // 同一台機台所有機況集中 Review 視窗狀態（預設最早日期排最上）
         const showToolHistoryModal = ref(false);
         const activeToolHistoryId = ref('');
         const toolHistoryScope = ref('ALL');
+        const toolHistorySortOrder = ref('asc');
         const quickToolPicker = ref('');
 
         const customCompanies = ref(JSON.parse(localStorage.getItem('ptw_custom_companies') || '[]'));
@@ -1786,7 +1826,7 @@
         };
 
         const toggleSortOrder = () => {
-          sortOrder.value = sortOrder.value === 'desc' ? 'asc' : 'desc';
+          sortOrder.value = sortOrder.value === 'asc' ? 'desc' : 'asc';
         };
 
         const updateStickyHeaderOffset = () => {
@@ -1887,7 +1927,6 @@
           return html;
         };
 
-        // 同一台機台集中 Review 視窗計算與控制
         const toolFilterOptions = computed(() => {
           const map = new Map();
           companyAndCategoryFilteredIssues.value.forEach(item => {
@@ -1913,6 +1952,8 @@
           if (!cleanId) return;
           activeToolHistoryId.value = cleanId;
           toolHistoryScope.value = 'ALL';
+          toolHistorySortOrder.value = 'asc';
+          isModalMaximized.value = true;
           showToolHistoryModal.value = true;
         };
 
@@ -1943,7 +1984,11 @@
           const sourceList = toolHistoryScope.value === 'ALL' ? issues.value : timeFilteredIssues.value;
           return sourceList
             .filter(i => String(i['Tool ID'] || '').trim().toLowerCase() === target)
-            .sort((a, b) => (new Date(b.Timestamp).getTime() || 0) - (new Date(a.Timestamp).getTime() || 0));
+            .sort((a, b) => {
+              const tA = new Date(a.Timestamp).getTime() || 0;
+              const tB = new Date(b.Timestamp).getTime() || 0;
+              return toolHistorySortOrder.value === 'asc' ? tA - tB : tB - tA;
+            });
         });
 
         const toolHistoryMeta = computed(() => {
@@ -1965,7 +2010,6 @@
           return Math.round(sum * 2) / 2;
         });
 
-        // 彈出「同一台機台所有機況」獨立瀏覽器視窗
         const popoutToolHistoryWindow = () => {
           if (!activeToolHistoryId.value) return;
           const esc = (s) => String(s || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
@@ -2021,7 +2065,7 @@
               </div>`;
           }).join('');
 
-          const popup = window.open('', 'PTW_Same_Tool_Review_Window', 'width=1320,height=880,resizable=yes,scrollbars=yes');
+          const popup = window.open('', 'PTW_Same_Tool_Review_Window', `width=${screen.availWidth},height=${screen.availHeight},left=0,top=0,resizable=yes,scrollbars=yes`);
           if (!popup) {
             alert('瀏覽器封鎖了彈出視窗，請在網址列右側允許彈出式視窗後再試！');
             return;
@@ -2043,7 +2087,7 @@
     <div>
       <span style="background:#10b981;color:#0f172a;padding:3px 10px;border-radius:8px;font-weight:900;font-size:12px;">🖥️ 同機台集中 Review（獨立視窗）</span>
       <h1>${esc(activeToolHistoryId.value)} ｜ ${esc(toolHistoryMeta.value.company)} (${esc(toolHistoryMeta.value.model)})</h1>
-      <div style="font-size:13px;color:#d1fae5;">共 <strong>${recs.length}</strong> 筆機況紀錄 ｜ 累計總計費工時：<strong>${toolHistoryTotalHours.value} hrs</strong></div>
+      <div style="font-size:13px;color:#d1fae5;">共 <strong>${recs.length}</strong> 筆機況紀錄 ｜ 累計總計費工時：<strong>${toolHistoryTotalHours.value} hrs</strong> ｜ 排序：<strong>${toolHistorySortOrder.value === 'asc' ? '最早排最上' : '最晚排最上'}</strong></div>
     </div>
   </div>
   ${cardsHtml}
@@ -2059,7 +2103,7 @@
           const initialQuery = customQuery !== null ? customQuery : aiSearchQuery.value;
           const renderedHtml = initialContent ? renderMarkdownTable(initialContent) : '<div style="color:#64748b;padding:12px;">請在上方輸入關鍵字後點擊「開始比對歷史案子」。</div>';
 
-          const popup = window.open('', 'PTW_AI_Knowledge_Window', 'width=1380,height=860,resizable=yes,scrollbars=yes');
+          const popup = window.open('', 'PTW_AI_Knowledge_Window', `width=${screen.availWidth},height=${screen.availHeight},left=0,top=0,resizable=yes,scrollbars=yes`);
           if (!popup) {
             alert('瀏覽器封鎖了彈出視窗，請在網址列右側允許彈出式視窗後再試！');
             return;
@@ -2168,7 +2212,7 @@
           const srText = getVal(item, 'SR No.', '');
           const srBadge = srText ? `<span style="background:rgba(99,102,241,0.3);color:#e0e7ff;padding:2px 8px;border-radius:6px;font-family:monospace;font-size:12px;margin-left:8px;">SR: ${esc(srText)}</span>` : '';
 
-          const popup = window.open('', 'PTW_Case_Review_Window', 'width=1100,height=820,resizable=yes,scrollbars=yes');
+          const popup = window.open('', 'PTW_Case_Review_Window', `width=${screen.availWidth},height=${screen.availHeight},left=0,top=0,resizable=yes,scrollbars=yes`);
           if (!popup) {
             alert('瀏覽器封鎖了彈出視窗，請在網址列右側允許彈出式視窗後再試！');
             return;
@@ -2449,7 +2493,7 @@
           list.sort((a, b) => {
             var timeA = new Date(a.Timestamp).getTime() || 0;
             var timeB = new Date(b.Timestamp).getTime() || 0;
-            return sortOrder.value === 'desc' ? timeB - timeA : timeA - timeB;
+            return sortOrder.value === 'asc' ? timeA - timeB : timeB - timeA;
           });
 
           return list;
@@ -2462,6 +2506,7 @@
 
         const openReviewModal = (item) => {
           reviewItem.value = item;
+          isModalMaximized.value = true;
           showReviewModal.value = true;
         };
 
@@ -2567,6 +2612,7 @@
           aiSearchModel.value = '';
           aiSearchQuery.value = '';
           aiStandaloneResult.value = '';
+          isModalMaximized.value = true;
           showAIModal.value = true;
         };
 
@@ -2799,6 +2845,7 @@
           normalizeAllSheetCompanies,
           normalizingCompanies,
           sortOrder,
+          isModalMaximized,
           selectedCompanyFilter,
           selectedCategoryFilter,
           companyFilterOptions,
@@ -2808,6 +2855,7 @@
           showToolHistoryModal,
           activeToolHistoryId,
           toolHistoryScope,
+          toolHistorySortOrder,
           toolAllHistoryCount,
           toolHistoryRecords,
           toolHistoryMeta,

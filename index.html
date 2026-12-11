@@ -126,7 +126,7 @@
           </div>
           <div>
             <h1 class="text-base sm:text-lg font-extrabold text-slate-900 tracking-tight leading-tight">PTW Service Review</h1>
-            <p class="text-[10px] sm:text-[11px] text-slate-500 font-medium">週會機況審查與智能追蹤系統（點擊任一案子可開啟完整審查視窗）</p>
+            <p class="text-[10px] sm:text-[11px] text-slate-500 font-medium">週會機況審查與智能追蹤系統（點選機台編號可開啟同機台集中審查視窗）</p>
           </div>
         </div>
         
@@ -176,7 +176,7 @@
         </div>
       </div>
 
-      <!-- 期間工時總覽面板（會隨月份、公司、服務類別篩選即時統計） -->
+      <!-- 期間工時總覽面板 -->
       <div class="bg-white/95 backdrop-blur-sm p-2 sm:px-3 sm:py-2 rounded-xl border border-sky-300 shadow-sm flex flex-col md:flex-row items-start md:items-center justify-between gap-2 text-xs">
         <div class="flex items-center gap-1.5 flex-wrap">
           <span class="px-2 py-0.5 bg-sky-600 text-white font-bold rounded text-[10px] sm:text-[11px]">⏱️ 期間工時總覽</span>
@@ -229,7 +229,7 @@
             </div>
           </div>
 
-          <!-- 服務類別下拉篩選器（On-site / Project / Warranty / Contract） -->
+          <!-- 服務類別下拉篩選器 -->
           <div class="w-full sm:w-auto">
             <select 
               v-model="selectedCategoryFilter" 
@@ -239,6 +239,19 @@
               <option value="Project">Project</option>
               <option value="Warranty">Warranty</option>
               <option value="Contract">Contract</option>
+            </select>
+          </div>
+
+          <!-- 快速選擇同一台機台彈出集中 Review 視窗 -->
+          <div class="w-full sm:w-auto">
+            <select 
+              v-model="quickToolPicker" 
+              @change="onPickToolForReview()"
+              class="w-full sm:w-auto rounded-lg px-2.5 py-1 text-xs font-bold border bg-emerald-50 border-emerald-300 text-emerald-950 focus:outline-none cursor-pointer">
+              <option value="">🖥️ 選機台集中 Review...</option>
+              <option v-for="t in toolFilterOptions" :key="'top-tool-' + t.toolId" :value="t.toolId">
+                {{ t.toolId }}（{{ t.company }} · {{ t.count }}筆）
+              </option>
             </select>
           </div>
 
@@ -255,7 +268,7 @@
             </select>
           </div>
 
-          <div class="relative flex-1 sm:w-56">
+          <div class="relative flex-1 sm:w-52">
             <input 
               type="text" 
               v-model="searchQuery" 
@@ -315,7 +328,15 @@
             <span v-else class="relative inline-flex rounded-full h-3.5 w-3.5 bg-emerald-500 shadow-sm shadow-emerald-200"></span>
 
             <div>
-              <div class="font-black text-sky-900 font-mono text-base leading-tight">{{ item['Tool ID'] || '-' }}</div>
+              <div class="flex items-center gap-1.5">
+                <span class="font-black text-sky-900 font-mono text-base leading-tight">{{ item['Tool ID'] || '-' }}</span>
+                <button 
+                  v-if="item['Tool ID']"
+                  @click.stop="openToolHistoryModal(item['Tool ID'])"
+                  class="px-1.5 py-0.5 bg-emerald-100 text-emerald-900 border border-emerald-300 rounded text-[10px] font-bold">
+                  📋 同機台
+                </button>
+              </div>
               <div class="text-[11px] text-slate-500">{{ item.Company || '-' }} · {{ item['Model Type'] || '-' }}</div>
               <div v-if="getVal(item, 'SR No.', '')" class="text-[10.5px] font-mono font-bold text-indigo-700 mt-0.5">SR: {{ getVal(item, 'SR No.', '') }}</div>
             </div>
@@ -467,6 +488,23 @@
                   </select>
                 </div>
 
+                <!-- TOOL ID / OWNER 欄位：內建「選機台開啟同機台集中審查視窗」下拉選單 -->
+                <div v-else-if="col.key === 'ToolID'" class="space-y-1" @click.stop>
+                  <div class="flex items-center justify-between gap-1 overflow-hidden text-ellipsis whitespace-nowrap">
+                    <span>{{ col.label }}</span>
+                  </div>
+                  <select 
+                    v-model="quickToolPicker" 
+                    @change="onPickToolForReview()"
+                    title="選擇任一台機台，立即彈出該機台所有歷史機況集中審查視窗"
+                    class="w-full rounded px-1.5 py-0.5 text-[11px] font-bold border bg-emerald-50 border-emerald-300 text-emerald-950 focus:outline-none cursor-pointer normal-case tracking-normal">
+                    <option value="">🖥️ 選機台同機 Review...</option>
+                    <option v-for="t in toolFilterOptions" :key="'th-tool-' + t.toolId" :value="t.toolId">
+                      {{ t.toolId }} ({{ t.count }}筆)
+                    </option>
+                  </select>
+                </div>
+
                 <div v-else class="flex items-center gap-1 overflow-hidden text-ellipsis whitespace-nowrap" :class="col.key === 'Status' ? 'justify-center' : ''">
                   <span>{{ col.label }}</span>
                   <span v-if="col.key === 'Timestamp'" class="text-sky-600 font-black">{{ sortOrder === 'desc' ? '↓' : '↑' }}</span>
@@ -482,7 +520,7 @@
               v-for="item in filteredIssues" 
               :key="item.ID" 
               @click="openReviewModal(item)"
-              title="點擊開啟完整案件審查視窗"
+              title="點擊開啟此筆案件審查視窗"
               class="hover:bg-sky-100/60 transition-colors duration-150 align-top cursor-pointer">
               
               <td class="py-2.5 px-2 text-center whitespace-nowrap overflow-hidden">
@@ -526,9 +564,20 @@
                 <div class="text-[10.5px] text-slate-500 break-words">{{ item['Model Type'] || '-' }}</div>
               </td>
 
+              <!-- TOOL ID / OWNER：點擊「📋 同機台」可直接彈出該機台全部機況審查視窗 -->
               <td class="py-2 px-2 overflow-hidden">
-                <div class="font-extrabold text-sky-900 font-mono break-all">{{ item['Tool ID'] || '-' }}</div>
-                <div class="text-[10.5px] text-slate-500 break-words">{{ item.Owner || '-' }}</div>
+                <div class="flex items-center justify-between gap-1">
+                  <span class="font-extrabold text-sky-900 font-mono break-all">{{ item['Tool ID'] || '-' }}</span>
+                  <button 
+                    v-if="item['Tool ID']"
+                    type="button"
+                    @click.stop="openToolHistoryModal(item['Tool ID'])"
+                    title="開啟同一台機台所有歷史機況集中 Review 視窗"
+                    class="flex-shrink-0 px-1.5 py-0.5 bg-emerald-100 hover:bg-emerald-200 text-emerald-900 border border-emerald-300 rounded text-[9.5px] font-extrabold transition">
+                    📋同機台
+                  </button>
+                </div>
+                <div class="text-[10.5px] text-slate-500 break-words mt-0.5">{{ item.Owner || '-' }}</div>
               </td>
 
               <td class="py-2 px-2 overflow-hidden">
@@ -585,7 +634,160 @@
       </div>
     </div>
 
-    <!-- 週會案件完整審查視窗 (Case Review Modal) -->
+    <!-- 同一台機台所有機況集中 Review 視窗 (Same-Tool Timeline Review Modal) -->
+    <div v-if="showToolHistoryModal && activeToolHistoryId" @click.self="closeToolHistoryModal()" class="fixed inset-0 bg-slate-900/70 backdrop-blur-sm flex items-end sm:items-center justify-center p-0 sm:p-4 z-50">
+      <div class="resizable-ai-dialog bg-white rounded-t-3xl sm:rounded-3xl w-full sm:w-[95vw] max-w-7xl h-[92vh] flex flex-col shadow-2xl border border-emerald-300 overflow-hidden">
+        
+        <!-- 頂部標題列 -->
+        <div class="bg-gradient-to-r from-emerald-950 via-teal-900 to-slate-900 text-white px-5 py-4 flex flex-wrap justify-between items-center gap-3 flex-shrink-0">
+          <div>
+            <div class="flex items-center gap-2.5 flex-wrap">
+              <span class="px-2.5 py-0.5 bg-emerald-500 text-slate-950 font-black text-xs rounded-lg">🖥️ 同機台集中 Review</span>
+              <span class="text-xl sm:text-2xl font-black tracking-tight text-emerald-300 font-mono">{{ activeToolHistoryId }}</span>
+              <span class="text-slate-400">|</span>
+              <span class="text-sm sm:text-base font-bold text-white">{{ toolHistoryMeta.company }}</span>
+              <span class="px-2 py-0.5 bg-white/10 text-emerald-200 rounded-md text-xs font-bold">{{ toolHistoryMeta.model }}</span>
+            </div>
+            <div class="text-xs text-emerald-100/80 mt-1 flex flex-wrap items-center gap-3">
+              <span>📊 顯示筆數：<strong class="text-white">{{ toolHistoryRecords.length }} 筆</strong>（全歷史共 {{ toolAllHistoryCount }} 筆）</span>
+              <span>⏱️ 累計總計費工時：<strong class="text-amber-300 font-mono">{{ toolHistoryTotalHours }} hrs</strong></span>
+              <span class="text-[11px] text-emerald-200/70">右下角可拖曳調整視窗大小</span>
+            </div>
+          </div>
+
+          <div class="flex items-center gap-2 flex-wrap">
+            <!-- 範圍切換：全歷史 vs 僅當前篩選月份 -->
+            <div class="flex bg-white/10 p-0.5 rounded-xl border border-white/20 text-xs">
+              <button 
+                type="button"
+                @click="toolHistoryScope = 'ALL'" 
+                :class="['px-3 py-1 rounded-lg font-bold transition', toolHistoryScope === 'ALL' ? 'bg-emerald-500 text-slate-950 shadow' : 'text-emerald-100 hover:bg-white/10']">
+                全部歷史 ({{ toolAllHistoryCount }})
+              </button>
+              <button 
+                type="button"
+                @click="toolHistoryScope = 'CURRENT_PERIOD'" 
+                :class="['px-3 py-1 rounded-lg font-bold transition', toolHistoryScope === 'CURRENT_PERIOD' ? 'bg-emerald-500 text-slate-950 shadow' : 'text-emerald-100 hover:bg-white/10']">
+                僅當前月份/週期
+              </button>
+            </div>
+
+            <button 
+              type="button" 
+              @click="popoutToolHistoryWindow()" 
+              class="px-3 py-1.5 bg-white/10 hover:bg-white/20 text-emerald-200 border border-white/20 rounded-xl text-xs font-bold flex items-center gap-1 transition"
+              title="彈出獨立瀏覽器視窗（可移至雙螢幕並自由調整大小）">
+              <span>↗ 獨立新視窗開啟</span>
+            </button>
+
+            <button @click="closeToolHistoryModal()" class="text-slate-300 hover:text-white text-lg font-bold px-2 py-1 rounded-lg hover:bg-white/10">✕</button>
+          </div>
+        </div>
+
+        <!-- 機台所有機況時間軸列表（完整展開不截斷） -->
+        <div class="flex-1 overflow-y-auto p-4 sm:p-6 space-y-4 bg-slate-100/80">
+          <div 
+            v-for="(rec, idx) in toolHistoryRecords" 
+            :key="rec.ID" 
+            class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+            
+            <!-- 單筆時間軸標頭 -->
+            <div class="bg-slate-50 px-4 py-2.5 border-b border-slate-200 flex flex-wrap justify-between items-center gap-2">
+              <div class="flex items-center gap-2 flex-wrap">
+                <span class="px-2 py-0.5 bg-slate-800 text-white font-mono font-bold text-xs rounded">#{{ idx + 1 }}</span>
+                <span class="font-mono font-extrabold text-slate-900 text-sm">📅 {{ formatDate(rec.Timestamp) }}</span>
+                
+                <span v-if="rec['Remain Issue'] && String(rec['Remain Issue']).trim() !== ''" class="px-2 py-0.5 bg-rose-100 text-rose-800 border border-rose-300 font-extrabold text-[11px] rounded-full">
+                  ● 警示 (Remain)
+                </span>
+                <span v-else-if="rec['Plan to Do'] && String(rec['Plan to Do']).trim() !== ''" class="px-2 py-0.5 bg-amber-100 text-amber-900 border border-amber-300 font-extrabold text-[11px] rounded-full">
+                  ● 關注 (Plan)
+                </span>
+                <span v-else class="px-2 py-0.5 bg-emerald-100 text-emerald-800 border border-emerald-300 font-extrabold text-[11px] rounded-full">
+                  ✓ 完結 (Closed)
+                </span>
+
+                <span v-if="getVal(rec, 'SR No.', '')" class="px-2 py-0.5 bg-indigo-100 text-indigo-900 border border-indigo-200 rounded font-mono font-bold text-[11px]">
+                  SR: {{ getVal(rec, 'SR No.', '') }}
+                </span>
+
+                <span v-for="cat in getCategories(rec['Service Category'])" :key="cat" class="px-2 py-0.5 bg-sky-100 text-sky-800 font-bold text-[11px] rounded border border-sky-200">
+                  {{ cat }}
+                </span>
+              </div>
+
+              <div class="flex items-center gap-3 text-xs">
+                <span class="text-slate-600">👷 負責人：<strong class="text-slate-900">{{ rec.Owner || '-' }}</strong></span>
+                <span class="font-mono text-indigo-800 font-bold">
+                  計費: {{ getVal(rec, 'Total Charged Hours', 0) }}h
+                  <span class="text-slate-400 font-normal text-[11px]">({{ getVal(rec, 'Engineers Count', 0) }}人 / Onsite:{{ getVal(rec, 'Onsite Regular Hours', 0) }}h / OT:{{ getVal(rec, 'OT Hours', 0) }}h)</span>
+                </span>
+                <button 
+                  type="button"
+                  @click="editFromToolHistory(rec)"
+                  class="px-2.5 py-1 bg-sky-50 hover:bg-sky-100 text-sky-700 border border-sky-200 rounded-lg font-bold text-[11px]">
+                  ✏️ 編輯
+                </button>
+              </div>
+            </div>
+
+            <!-- 單筆完整內容（問題描述 + 處置步驟 + 後續/殘留/零件） -->
+            <div class="p-4 space-y-3">
+              <div class="grid grid-cols-1 lg:grid-cols-12 gap-3">
+                <div class="lg:col-span-5">
+                  <div class="text-[11px] font-extrabold text-slate-500 mb-1">📌 問題描述 (Issue Description)</div>
+                  <div class="text-xs sm:text-sm text-slate-900 whitespace-pre-line leading-relaxed bg-slate-50 p-3 rounded-xl border border-slate-200/80">
+                    {{ rec['Issue Description'] || '-' }}
+                  </div>
+                </div>
+                <div class="lg:col-span-7">
+                  <div class="text-[11px] font-extrabold text-sky-900 mb-1">🛠️ 處置步驟 (Actions Done)</div>
+                  <div class="text-xs sm:text-sm text-slate-950 whitespace-pre-line leading-relaxed bg-sky-50/50 p-3 rounded-xl border-l-4 border-sky-600">
+                    {{ rec['Actions Done'] || '-' }}
+                  </div>
+                </div>
+              </div>
+
+              <div v-if="rec['Plan to Do'] || rec['Remain Issue'] || rec['Replace Parts Category'] || rec['Replace Parts PN']" class="grid grid-cols-1 md:grid-cols-3 gap-2.5 pt-1">
+                <div class="bg-amber-50/80 p-2.5 rounded-xl border border-amber-200 text-xs">
+                  <span class="font-bold text-amber-900 text-[10.5px] block">📋 後續計畫 (Plan to Do)</span>
+                  <div class="text-amber-950 font-semibold whitespace-pre-line mt-0.5">{{ rec['Plan to Do'] || '無' }}</div>
+                </div>
+                <div class="bg-rose-50/80 p-2.5 rounded-xl border border-rose-200 text-xs">
+                  <span class="font-bold text-rose-900 text-[10.5px] block">⚠️ 殘留問題 (Remain Issue)</span>
+                  <div class="text-rose-950 font-semibold whitespace-pre-line mt-0.5">{{ rec['Remain Issue'] || '無' }}</div>
+                </div>
+                <div class="bg-slate-50 p-2.5 rounded-xl border border-slate-200 text-xs">
+                  <span class="font-bold text-slate-600 text-[10.5px] block">🔩 更換零件與料號 (PN)</span>
+                  <div class="text-slate-900 font-semibold mt-0.5">
+                    {{ rec['Replace Parts Category'] || '無' }}
+                    <span v-if="rec['Replace Parts PN']" class="font-mono text-sky-800 ml-1">(PN: {{ rec['Replace Parts PN'] }})</span>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+          </div>
+
+          <div v-if="toolHistoryRecords.length === 0" class="text-center py-12 bg-white rounded-2xl border border-slate-200 text-slate-500 font-bold">
+            此時間範圍內無該機台紀錄，可切換上方「全部歷史」查看完整紀錄。
+          </div>
+        </div>
+
+        <!-- 底部關閉列 -->
+        <div class="bg-white px-5 py-3 border-t border-slate-200 flex justify-between items-center flex-shrink-0">
+          <div class="text-xs text-slate-500">
+            提示：可直接切換上方「全部歷史 / 僅當前月份」，或按「↗ 獨立新視窗開啟」移至另一螢幕對照。
+          </div>
+          <button @click="closeToolHistoryModal()" class="px-5 py-1.5 bg-slate-900 hover:bg-slate-700 text-white font-bold rounded-xl text-xs">
+            關閉視窗
+          </button>
+        </div>
+
+      </div>
+    </div>
+
+    <!-- 單筆案件完整審查視窗 (Case Review Modal) -->
     <div v-if="showReviewModal && reviewItem" @click.self="showReviewModal = false" class="fixed inset-0 bg-slate-900/65 backdrop-blur-sm flex items-end sm:items-center justify-center p-0 sm:p-4 z-50">
       <div class="resizable-ai-dialog bg-white rounded-t-3xl sm:rounded-3xl w-full sm:w-[92vw] max-w-6xl max-h-[94vh] flex flex-col shadow-2xl border border-sky-200 overflow-hidden">
         
@@ -620,7 +822,14 @@
             </div>
           </div>
 
-          <div class="flex items-center gap-2">
+          <div class="flex items-center gap-2 flex-wrap">
+            <button 
+              v-if="reviewItem['Tool ID']"
+              type="button" 
+              @click="switchToSameToolReview(reviewItem['Tool ID'])" 
+              class="px-3 py-1.5 bg-emerald-600 hover:bg-emerald-500 text-white rounded-xl text-xs font-bold flex items-center gap-1 transition shadow">
+              <span>🖥️ 查看同機台所有紀錄</span>
+            </button>
             <button 
               type="button" 
               @click="popoutReviewWindow(reviewItem)" 
@@ -802,7 +1011,6 @@
           <button @click="showModal = false" class="text-slate-400 hover:text-slate-700 text-lg font-bold p-1">✕</button>
         </div>
         
-        <!-- 第一區塊：機況紀錄日期 + SR No. 手動輸入 + 服務合約類別 -->
         <div class="grid grid-cols-1 md:grid-cols-12 gap-3">
           <div class="md:col-span-3 bg-sky-50/70 border border-sky-200 p-2.5 sm:p-3 rounded-2xl">
             <label class="block text-xs font-bold text-sky-950 mb-1">📅 紀錄日期 (Date)</label>
@@ -830,7 +1038,6 @@
           </div>
         </div>
 
-        <!-- 上下班時間自動試算工時區塊 -->
         <div class="bg-indigo-50/70 border border-indigo-200 p-3 sm:p-4 rounded-2xl space-y-2.5">
           <div class="text-xs font-extrabold text-indigo-955 flex flex-col sm:flex-row justify-between gap-1">
             <span>⏱️ Fab Service 上下班時間自動算工時（30 分鐘刻度）</span>
@@ -913,7 +1120,6 @@
           </div>
         </div>
 
-        <!-- 客戶公司 → 廠別 → 機台編號 (Tool ID) → 自動帶入 Model Type -->
         <div class="bg-sky-50/50 border border-sky-200 p-3 rounded-2xl space-y-2.5">
           <div class="grid grid-cols-1 md:grid-cols-12 gap-2.5 items-start">
             
@@ -1064,9 +1270,9 @@
       { key: 'Timestamp', label: 'Timestamp / SR', width: 7.5 },
       { key: 'ServiceType', label: 'Service & Hours', width: 12 },
       { key: 'Company', label: 'Company / Model', width: 10 },
-      { key: 'ToolID', label: 'Tool ID / Owner', width: 7.5 },
-      { key: 'IssueDescription', label: 'Issue Description', width: 16 },
-      { key: 'ActionsDone', label: 'Actions Done', width: 19 },
+      { key: 'ToolID', label: 'Tool ID / Owner', width: 8.5 },
+      { key: 'IssueDescription', label: 'Issue Description', width: 15.5 },
+      { key: 'ActionsDone', label: 'Actions Done', width: 18.5 },
       { key: 'PlanToDo', label: 'Plan to Do', width: 9 },
       { key: 'RemainIssue', label: 'Remain Issue', width: 9 },
       { key: 'ReplaceParts', label: 'Parts Info', width: 6.5 }
@@ -1283,6 +1489,12 @@
 
         const showReviewModal = ref(false);
         const reviewItem = ref(null);
+
+        // 同一台機台所有機況集中 Review 視窗狀態
+        const showToolHistoryModal = ref(false);
+        const activeToolHistoryId = ref('');
+        const toolHistoryScope = ref('ALL');
+        const quickToolPicker = ref('');
 
         const customCompanies = ref(JSON.parse(localStorage.getItem('ptw_custom_companies') || '[]'));
         const selectedCompanyGroup = ref('');
@@ -1554,7 +1766,7 @@
         const aiStandaloneLoading = ref(false);
         const aiStandaloneResult = ref('');
 
-        const CACHE_VERSION = 'ptw_columns_percent_v23';
+        const CACHE_VERSION = 'ptw_columns_percent_v24';
         const loadSavedColumns = () => {
           try {
             const saved = localStorage.getItem(CACHE_VERSION);
@@ -1673,6 +1885,172 @@
             html += '</tbody></table>';
           }
           return html;
+        };
+
+        // 同一台機台集中 Review 視窗計算與控制
+        const toolFilterOptions = computed(() => {
+          const map = new Map();
+          companyAndCategoryFilteredIssues.value.forEach(item => {
+            const tid = String(item['Tool ID'] || '').trim();
+            if (!tid) return;
+            if (!map.has(tid)) {
+              map.set(tid, { toolId: tid, company: item.Company || '', count: 1 });
+            } else {
+              map.get(tid).count++;
+            }
+          });
+          return Array.from(map.values()).sort((a, b) => a.toolId.localeCompare(b.toolId));
+        });
+
+        const onPickToolForReview = () => {
+          if (!quickToolPicker.value) return;
+          openToolHistoryModal(quickToolPicker.value);
+          quickToolPicker.value = '';
+        };
+
+        const openToolHistoryModal = (toolId) => {
+          const cleanId = String(toolId || '').trim();
+          if (!cleanId) return;
+          activeToolHistoryId.value = cleanId;
+          toolHistoryScope.value = 'ALL';
+          showToolHistoryModal.value = true;
+        };
+
+        const closeToolHistoryModal = () => {
+          showToolHistoryModal.value = false;
+          activeToolHistoryId.value = '';
+        };
+
+        const switchToSameToolReview = (toolId) => {
+          showReviewModal.value = false;
+          openToolHistoryModal(toolId);
+        };
+
+        const editFromToolHistory = (rec) => {
+          showToolHistoryModal.value = false;
+          openModal(rec);
+        };
+
+        const toolAllHistoryCount = computed(() => {
+          if (!activeToolHistoryId.value) return 0;
+          const target = activeToolHistoryId.value.toLowerCase();
+          return issues.value.filter(i => String(i['Tool ID'] || '').trim().toLowerCase() === target).length;
+        });
+
+        const toolHistoryRecords = computed(() => {
+          if (!activeToolHistoryId.value) return [];
+          const target = activeToolHistoryId.value.toLowerCase();
+          const sourceList = toolHistoryScope.value === 'ALL' ? issues.value : timeFilteredIssues.value;
+          return sourceList
+            .filter(i => String(i['Tool ID'] || '').trim().toLowerCase() === target)
+            .sort((a, b) => (new Date(b.Timestamp).getTime() || 0) - (new Date(a.Timestamp).getTime() || 0));
+        });
+
+        const toolHistoryMeta = computed(() => {
+          const first = toolHistoryRecords.value[0] || issues.value.find(i => String(i['Tool ID'] || '').trim().toLowerCase() === activeToolHistoryId.value.toLowerCase());
+          return {
+            company: first ? (first.Company || '-') : '-',
+            model: first ? (first['Model Type'] || '-') : '-'
+          };
+        });
+
+        const toolHistoryTotalHours = computed(() => {
+          let sum = 0;
+          toolHistoryRecords.value.forEach(i => {
+            const count = Number(getVal(i, 'Engineers Count', 0));
+            const onsite = Number(getVal(i, 'Onsite Regular Hours', 0));
+            const ot = Number(getVal(i, 'OT Hours', 0));
+            sum += Number(getVal(i, 'Total Charged Hours', (count * onsite) + (count * ot * 2)));
+          });
+          return Math.round(sum * 2) / 2;
+        });
+
+        // 彈出「同一台機台所有機況」獨立瀏覽器視窗
+        const popoutToolHistoryWindow = () => {
+          if (!activeToolHistoryId.value) return;
+          const esc = (s) => String(s || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+          const recs = toolHistoryRecords.value;
+          const cardsHtml = recs.map((rec, idx) => {
+            const hasRemain = rec['Remain Issue'] && String(rec['Remain Issue']).trim() !== '';
+            const hasPlan = rec['Plan to Do'] && String(rec['Plan to Do']).trim() !== '';
+            const badge = hasRemain
+              ? '<span style="background:#fee2e2;color:#991b1b;padding:2px 8px;border-radius:999px;font-weight:800;font-size:11px;">● 警示 (Remain)</span>'
+              : hasPlan
+                ? '<span style="background:#fef3c7;color:#92400e;padding:2px 8px;border-radius:999px;font-weight:800;font-size:11px;">● 關注 (Plan)</span>'
+                : '<span style="background:#d1fae5;color:#065f46;padding:2px 8px;border-radius:999px;font-weight:800;font-size:11px;">✓ 完結 (Closed)</span>';
+            const sr = getVal(rec, 'SR No.', '');
+            const srTag = sr ? `<span style="background:#e0e7ff;color:#3730a3;padding:2px 8px;border-radius:6px;font-family:monospace;font-size:11px;font-weight:bold;">SR: ${esc(sr)}</span>` : '';
+            return `
+              <div style="background:#fff;border:1px solid #cbd5e1;border-radius:14px;margin-bottom:16px;overflow:hidden;box-shadow:0 1px 3px rgba(0,0,0,0.05);">
+                <div style="background:#f8fafc;padding:10px 16px;border-bottom:1px solid #e2e8f0;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;">
+                  <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+                    <span style="background:#0f172a;color:#fff;padding:2px 8px;border-radius:6px;font-family:monospace;font-weight:bold;font-size:12px;">#${idx + 1}</span>
+                    <strong>📅 ${esc(formatDate(rec.Timestamp))}</strong>
+                    ${badge}
+                    ${srTag}
+                    <span style="font-size:12px;color:#0369a1;font-weight:bold;">${esc(rec['Service Category'] || '')}</span>
+                  </div>
+                  <div style="font-size:12px;color:#334155;">
+                    👷 <strong>${esc(rec.Owner || '-')}</strong> ｜ 計費: <strong style="color:#3730a3;">${esc(getVal(rec, 'Total Charged Hours', 0))}h</strong>
+                  </div>
+                </div>
+                <div style="padding:14px 16px;display:grid;grid-template-columns:1fr 1.4fr;gap:14px;">
+                  <div>
+                    <div style="font-size:11px;font-weight:800;color:#64748b;margin-bottom:4px;">📌 問題描述 (Issue Description)</div>
+                    <div style="white-space:pre-line;line-height:1.55;font-size:13.5px;background:#f8fafc;padding:10px;border-radius:10px;border:1px solid #e2e8f0;">${esc(rec['Issue Description'] || '-')}</div>
+                  </div>
+                  <div>
+                    <div style="font-size:11px;font-weight:800;color:#0369a1;margin-bottom:4px;">🛠️ 處置步驟 (Actions Done)</div>
+                    <div style="white-space:pre-line;line-height:1.55;font-size:13.5px;background:#f0f9ff;padding:10px;border-radius:10px;border-left:4px solid #0284c7;">${esc(rec['Actions Done'] || '-')}</div>
+                  </div>
+                </div>
+                <div style="padding:0 16px 14px 16px;display:grid;grid-template-columns:1fr 1fr 1fr;gap:10px;font-size:12px;">
+                  <div style="background:#fffbeb;border:1px solid #fde68a;padding:8px 10px;border-radius:10px;">
+                    <div style="font-weight:800;color:#92400e;font-size:11px;">📋 後續計畫</div>
+                    <div style="white-space:pre-line;margin-top:2px;">${esc(rec['Plan to Do'] || '無')}</div>
+                  </div>
+                  <div style="background:#fff1f2;border:1px solid #fecdd3;padding:8px 10px;border-radius:10px;">
+                    <div style="font-weight:800;color:#9f1239;font-size:11px;">⚠️ 殘留問題</div>
+                    <div style="white-space:pre-line;margin-top:2px;">${esc(rec['Remain Issue'] || '無')}</div>
+                  </div>
+                  <div style="background:#f8fafc;border:1px solid #e2e8f0;padding:8px 10px;border-radius:10px;">
+                    <div style="font-weight:800;color:#475569;font-size:11px;">🔩 更換零件 / PN</div>
+                    <div style="margin-top:2px;">${esc(rec['Replace Parts Category'] || '無')} ${rec['Replace Parts PN'] ? '(PN: ' + esc(rec['Replace Parts PN']) + ')' : ''}</div>
+                  </div>
+                </div>
+              </div>`;
+          }).join('');
+
+          const popup = window.open('', 'PTW_Same_Tool_Review_Window', 'width=1320,height=880,resizable=yes,scrollbars=yes');
+          if (!popup) {
+            alert('瀏覽器封鎖了彈出視窗，請在網址列右側允許彈出式視窗後再試！');
+            return;
+          }
+          popup.document.open();
+          popup.document.write(`<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+  <meta charset="UTF-8">
+  <title>🖥️ 同機台集中 Review - ${esc(activeToolHistoryId.value)}</title>
+  <style>
+    body { font-family: system-ui, -apple-system, sans-serif; background: #f1f5f9; color: #0f172a; margin: 0; padding: 20px; }
+    .top { background: linear-gradient(to right, #064e3b, #134e4a, #0f172a); color: #fff; padding: 16px 22px; border-radius: 16px; margin-bottom: 16px; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px; }
+    .top h1 { margin: 4px 0; font-size: 20px; color: #6ee7b7; }
+  </style>
+</head>
+<body>
+  <div class="top">
+    <div>
+      <span style="background:#10b981;color:#0f172a;padding:3px 10px;border-radius:8px;font-weight:900;font-size:12px;">🖥️ 同機台集中 Review（獨立視窗）</span>
+      <h1>${esc(activeToolHistoryId.value)} ｜ ${esc(toolHistoryMeta.value.company)} (${esc(toolHistoryMeta.value.model)})</h1>
+      <div style="font-size:13px;color:#d1fae5;">共 <strong>${recs.length}</strong> 筆機況紀錄 ｜ 累計總計費工時：<strong>${toolHistoryTotalHours.value} hrs</strong></div>
+    </div>
+  </div>
+  ${cardsHtml}
+</body>
+</html>`);
+          popup.document.close();
+          popup.focus();
         };
 
         const popoutAIWindow = (customContent = null, customModel = null, customQuery = null) => {
@@ -2008,7 +2386,6 @@
           };
         });
 
-        // 依公司與服務合約類別（On-site / Project / Warranty / Contract）交集過濾
         const companyAndCategoryFilteredIssues = computed(() => {
           let list = timeFilteredIssues.value;
 
@@ -2425,6 +2802,21 @@
           selectedCompanyFilter,
           selectedCategoryFilter,
           companyFilterOptions,
+          toolFilterOptions,
+          quickToolPicker,
+          onPickToolForReview,
+          showToolHistoryModal,
+          activeToolHistoryId,
+          toolHistoryScope,
+          toolAllHistoryCount,
+          toolHistoryRecords,
+          toolHistoryMeta,
+          toolHistoryTotalHours,
+          openToolHistoryModal,
+          closeToolHistoryModal,
+          switchToSameToolReview,
+          editFromToolHistory,
+          popoutToolHistoryWindow,
           searchQuery,
           parsedSearchTerms,
           statusFilter,
